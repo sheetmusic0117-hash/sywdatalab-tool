@@ -76,6 +76,13 @@ class DailyUpload(unittest.TestCase):
         self.assertEqual(sorted(self.sent), ['1', '2', '3'])   # 立即上傳：全部送出
 
 
+    def test_status_fields(self):
+        # 2026-12-10：status 裡一行註解吃掉了 account／version／update／device，主畫面看不到版本、更新後也不會重新載入
+        st = self.up.status()
+        for k in ('registered', 'auto_upload', 'recovery_made', 'account', 'version', 'update', 'device', 'server', 'recovery', 'uids'):
+            self.assertIn(k, st)
+        self.assertEqual(st['version'], uploader.TOOL_VERSION)
+
     def test_settle_period(self):
         # 掉落的 7 天結算期（2026-12-10）：從開啟上傳起每 7 天一期，只算這一期的掉落與沒點開
         con = sqlite3.connect(self.db)

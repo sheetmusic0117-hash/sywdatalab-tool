@@ -786,8 +786,13 @@ function setupRender(st) {
     auto.closest('.opt').classList.toggle('off', !reg.checked);
   };
   d.addEventListener('cancel', e => e.preventDefault());     // 要按「完成」才關（Esc 不關）
+  // 註冊／儲存期間選項上鎖（2026-12-10）：結束後恢復（沒勾註冊時「自動上傳」維持不能勾）
+  const boxes = ['su_reg', 'su_auto', 'su_uid', 'su_shots'].map($);
+  const lock = on => {
+    boxes.forEach(b => { b.disabled = on || (b === auto && !reg.checked); b.closest('.opt').classList.toggle('off', b.disabled); });
+  };
   ok.onclick = async () => {
-    ok.disabled = true; err.hidden = true;
+    ok.disabled = true; err.hidden = true; lock(true);
     ok.textContent = reg.checked ? '註冊中…（約數秒）' : '儲存中…';
     try {
       const r = await api('/api/firstrun', {register: reg.checked, auto_upload: auto.checked, send_uid: $('su_uid').checked, shots: $('su_shots').checked});
@@ -797,11 +802,11 @@ function setupRender(st) {
         return;
       }
       d.close();
-      if (reg.checked) showTab('run');           // 「運作」會顯示恢復碼（只顯示一次）
+      if (reg.checked) showTab('run');           // 註冊完到「運作」看上傳狀態（恢復碼預設不產生，需要時在那裡產生）
     } catch (e) {
       err.textContent = '工具沒有回應：' + e.message; err.hidden = false;
     } finally {
-      ok.disabled = false; ok.textContent = '完成';
+      ok.disabled = false; ok.textContent = '完成'; lock(false);
     }
   };
   d.showModal();
@@ -879,7 +884,7 @@ function upRender(u) {
     h += `<p>還沒註冊。註冊後才能上傳紀錄、登入網站查看自己的資料。</p>
       <p><b>註冊後，所有 UID 預設開啟上傳</b>（包括註冊前的紀錄，以及之後才讀到的新 UID）；不想上傳的 UID 可以再關閉。
       沒有註冊時，工具不會送出任何資料。</p>
-      <p class="sub">註冊不需要帳號密碼：會在這台電腦產生一把裝置金鑰（只存在這台電腦，用 Windows 帳號加密保護），並給你一組恢復碼。
+      <p class="sub">註冊不需要帳號密碼：會在這台電腦產生一把裝置金鑰（只存在這台電腦，用 Windows 帳號加密保護）；恢復碼之後需要時再產生。
       註冊要做一次數秒的計算（防止有人大量註冊假帳號）。
       收集哪些資料、存在哪裡、怎麼要求刪除，請看頁面最上方的「隱私政策」。</p>`;
     if (u.uids.length) {
@@ -918,7 +923,9 @@ function upRender(u) {
   }
   h += `<p class="sub">要刪除伺服器上的資料，請寫信到 admin@sywdatalab.com 並附上帳號代號（詳見頁面最上方的「隱私政策」）。</p>`;
   h += `<div class="btns"><button class="btn" data-up="sync">立即上傳</button>
-    <button class="btn" data-up="rotate">產生新的恢復碼</button></div>`;
+    <button class="btn" data-up="rotate">${u.recovery_made ? '產生新的恢復碼' : '產生恢復碼'}</button></div>`;
+  if (!u.recovery_made && !u.recovery)
+    h += `<p class="sub">還沒有恢復碼。恢復碼用在換電腦或重灌時，把新電腦加回同一個帳號；沒有的話，換電腦後只能重新註冊一個新帳號。需要時按「產生恢復碼」（只顯示一次）。</p>`;
   el.innerHTML = h; upBind(el);
 }
 const UPKIND = {acquire: '取得', consume: '消耗', enhance: '強化', reshape: '重塑', view: '查看', other: '其他'};
@@ -987,7 +994,7 @@ function upBind(el) {
     const handler = async () => {
       if (what === 'on' && !confirm(UP_INTRO)) return;
       if (what === 'off' && !confirm('關閉上傳？今天剩下的紀錄照樣會上傳，明天起才停止。\n重新開啟後要再連續上傳滿 7 天，之後的紀錄才計入統計。')) return;
-      if (what === 'rotate' && !confirm('產生新的恢復碼？舊的會立刻作廢。')) return;
+      if (what === 'rotate' && (RUN.st && RUN.st.upload && RUN.st.upload.recovery_made) && !confirm('產生新的恢復碼？舊的會立刻作廢。')) return;
       if (what === 'on' || what === 'off') return upAct('toggle', {uid, on: what === 'on'});
       if (what === 'senduid') return upAct('senduid', {uid, send: b.checked});
       return upAct(what);

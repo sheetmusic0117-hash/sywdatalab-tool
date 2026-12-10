@@ -242,6 +242,11 @@ SEGS = {
     '已上傳／待上傳（筆）': 'Sent / waiting', '開啟上傳前決定；不論是否上傳，UID 都不會公開': 'Decide before turning uploading on; your UID is never made public either way',
     '已關閉': 'Off', '即將自動開啟': 'Turning on automatically',
     # 第一次設定（2026-12-10）
+    '產生恢復碼': 'Create recovery code',
+    '註冊不需要帳號密碼：會在這台電腦產生一把裝置金鑰（只存在這台電腦，用 Windows 帳號加密保護）；恢復碼之後需要時再產生。':
+        'Registering needs no account or password: a device key is created on this computer (stored only here, protected by your Windows account); you can create a recovery code later when you need one.',
+    '還沒有恢復碼。恢復碼用在換電腦或重灌時，把新電腦加回同一個帳號；沒有的話，換電腦後只能重新註冊一個新帳號。需要時按「產生恢復碼」（只顯示一次）。':
+        'No recovery code yet. A recovery code adds a new computer to the same account when you switch computers or reinstall; without one, you can only register a new account. Press “Create recovery code” when you need one (it is shown only once).',
     '歡迎使用聖遺物統計工具': 'Welcome to the Artifact Stats Tool',
     '工具已在背景運作（右下角系統匣的圖示），開著原神時會自動記錄聖遺物的取得、強化與重塑。先決定下面幾項，之後都可以在「運作」分頁更改。':
         'The tool is running in the background (the icon in the system tray, bottom right). While Genshin Impact is open, it records the artifacts you get, enhance and reshape. Choose the options below; you can change any of them later on the “Run” tab.',

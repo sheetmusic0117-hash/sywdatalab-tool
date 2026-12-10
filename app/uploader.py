@@ -46,7 +46,7 @@ def _load_rules():
 
 rules = _load_rules()
 
-TOOL_VERSION = '0.6.8'
+TOOL_VERSION = '0.6.9'
 DEFAULT_SERVER = 'https://api.sywdatalab.com'
 WEEK = timedelta(days=7)
 PERIOD_DAYS = 1           # 上傳期間的單位：每天（0.5.4 起；之前是每週）
@@ -284,12 +284,14 @@ class Uploader:
             self.log(f'── 上傳：註冊裝置（計算量證明 {cfg["pow_bits"]} 位元，約需數秒）…')
             pow_ = key.proof_of_work(int(cfg['pow_bits']))
             self.key = key
-            code, out = self._http('/api/v1/register', {'pow': pow_}, sign=True)
+            code, out = self._http('/api/v1/register', {'pow': pow_, 'recovery': False}, sign=True)   # 恢復碼預設不產生
             if code != 200:
                 raise RuntimeError('註冊失敗：' + self._explain(code, out))
-            self.account, self.recovery = out['account'], out['recovery_code']
+            self.account, self.recovery = out['account'], out.get('recovery_code')
+            self.settings['recovery_made'] = bool(self.recovery)   # 舊伺服器還是會給恢復碼
+            self.save_settings(self.settings)
             self._save_key()
-            self.log('── 上傳：裝置已註冊，請把畫面上的恢復碼存好')
+            self.log('── 上傳：裝置已註冊' + ('，請把畫面上的恢復碼存好' if self.recovery else ''))
             self._update_checked = 0
             self._wake.set()           # 馬上檢查新版本、開始上傳（不用等下一輪）
         self.auto_enable()
@@ -301,7 +303,10 @@ class Uploader:
             if code != 200:
                 raise RuntimeError(self._explain(code, out))
             self.recovery = out['recovery_code']
-            self.log('── 上傳：已產生新的恢復碼（舊的作廢）')
+            made = self.settings.get('recovery_made', True)
+            self.settings['recovery_made'] = True
+            self.save_settings(self.settings)
+            self.log('── 上傳：' + ('已產生新的恢復碼（舊的作廢）' if made else '已產生恢復碼'))
             return {'ok': True}
 
     def ack_recovery(self):
@@ -829,7 +834,9 @@ class Uploader:
                     u.update(seq=seq, period_days=act[4], week_start=f'{local(ws):%Y-%m-%d %H:%M}', week_end=f'{local(we):%Y-%m-%d %H:%M}',
                              stop_at=f'{local(act[2]):%Y-%m-%d %H:%M}' if act[2] else None)
                 uids.append(u)
-        return {'registered': bool(self.account), 'auto_upload': self.settings.get('auto_upload') is not False, 'account': self.account, 'version': TOOL_VERSION, 'update': self.update, 'device': self.key.device[:10] if self.key else None,
+        return {'registered': bool(self.account), 'auto_upload': self.settings.get('auto_upload') is not False,
+                'recovery_made': self.settings.get('recovery_made', True),   # 0.6.9 起註冊時預設不產生恢復碼
+                'account': self.account, 'version': TOOL_VERSION, 'update': self.update, 'device': self.key.device[:10] if self.key else None,
                 'server': self.server, 'recovery': self.recovery, 'busy': self.busy, 'error': self.last_error,
                 'last_sync': f'{local(self.last_sync):%m-%d %H:%M}' if self.last_sync else None, 'uids': uids}
 
