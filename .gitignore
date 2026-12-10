@@ -1,0 +1,12 @@
+# 個人資料：資料庫、日誌、截圖（含 UID 與遊戲紀錄）
+本地資料/
+# 遊戲圖示（python proto/fetch_sets.py 下載）與辨識模型（python tools/fetch_models.py 下載）
+proto/data/icons/
+proto/lang/models/
+# 測試用遊戲截圖（不公開）
+tests/fixtures/
+dist/
+out/
+__pycache__/
+*.pyc
+*.log

@@ -1,0 +1,10 @@
+# Python 3.12（Windows）；版本是目前發布版用的
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.31.1
+opencv-python==5.1.0.95
+numpy==2.5.4
+pystray==0.19.5
+pillow==12.3.0
+cryptography==50.0.2
+pywin32==312
+dxcam==0.3.0

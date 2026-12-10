@@ -1,0 +1,2 @@
+# shell 腳本要在 Linux 主機上跑，固定用 LF
+*.sh text eol=lf
