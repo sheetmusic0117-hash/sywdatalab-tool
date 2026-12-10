@@ -238,7 +238,9 @@ def live(a):
     lang_codes, lang_default = langpacks.codes(), langpacks.DEFAULT
     lang_names = {c: langpacks.get(c).name for c in lang_codes}
 
+    new_install = not (os.path.exists(SETTINGS) or os.path.exists(a.db))   # 要在建資料庫之前看
     settings = load_settings()
+    mark_existing_install(settings, new_install)
     # 工具介面語言（2026-12-09）：zh-Hans／zh-Hant／en。沒設定過就依 Windows 顯示語言
     import i18n
     import status_ui
@@ -680,10 +682,62 @@ def live(a):
     watcher_thread = threading.Thread(target=watcher)
     watcher_thread.start()
     if not a.no_browser:
-        open_page()
+        if first_run_due(up, settings):
+            threading.Thread(target=first_run_prompt, args=(up, settings, log, T, url), daemon=True, name='first-run').start()
+        else:
+            open_page()
     win.mainloop()          # 狀態視窗是主迴圈（預設隱藏）；關掉視窗只是隱藏
     flags['quit'] = True
     watcher_thread.join(timeout=600)   # 萬一視窗被其他方式關掉，也要等存檔完成
+
+
+REGISTER_ASK = ('聖遺物統計工具已在背景運作（右下角系統匣的圖示），開著原神時會自動記錄聖遺物的取得、強化與重塑。\n\n'
+                '要註冊這台裝置，並自動上傳紀錄到 sywdatalab.com 一起統計嗎？\n\n'
+                '・不需要帳號密碼，註冊約需數秒\n'
+                '・所有 UID 預設開啟上傳（包括註冊前的紀錄），之後可以在主畫面「運作」關閉\n'
+                '・UID 不會出現在任何公開的頁面或數據裡\n'
+                '・收集哪些資料，請看主畫面最上方的「隱私政策」\n\n'
+                '選「否」不會送出任何資料，之後也可以在主畫面「運作」註冊。')
+
+
+def mark_existing_install(settings, new_install):
+    """第一次開啟的彈窗只給新安裝的人（沒有設定檔、也沒有資料庫）。已經在用但沒註冊的人更新後不問：直接記成問過了。"""
+    if not new_install and 'register_asked' not in settings:
+        settings['register_asked'] = False      # False＝舊使用者，沒問過也不問
+        save_settings(settings)
+
+
+def first_run_due(up, settings):
+    """第一次開啟（還沒註冊、也還沒問過）：用彈窗問要不要註冊並自動上傳（2026-12-10）。"""
+    return up is not None and not up.account and 'register_asked' not in settings
+
+
+def first_run_prompt(up, settings, log, T, url, box=None, open_url=None):
+    """彈窗告訴使用者工具已在運作，問要不要註冊並自動上傳。選「是」就註冊，再打開主畫面「運作」分頁讓使用者存恢復碼；
+    選「否」照常打開主畫面。不論選哪個都只問這一次。box(文字, 標題, 樣式) 回傳按鈕代號（測試用）。"""
+    import ctypes
+    import webbrowser
+    MB_YESNO, MB_OK, MB_ICONQUESTION, MB_ICONWARNING = 0x4, 0x0, 0x20, 0x30
+    MB_TOPMOST, MB_SETFOREGROUND, IDYES = 0x40000, 0x10000, 6
+    box = box or (lambda text, title, style: ctypes.windll.user32.MessageBoxW(None, text, title, style))
+    open_url = open_url or webbrowser.open
+    title = T('聖遺物統計工具')
+    yes = box(T(REGISTER_ASK), title, MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND) == IDYES
+    settings['register_asked'] = True
+    save_settings(settings)
+    log(f'── 第一次開啟：{"選擇註冊並自動上傳" if yes else "暫不註冊"}')
+    if not yes:
+        open_url(url)
+        return False
+    try:
+        up.register()
+    except Exception as e:
+        log(f'── 註冊失敗：{e}')
+        box(T('註冊失敗，可以稍後在主畫面「運作」再試一次。') + f'\n\n{e}', title, MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND)
+        open_url(url + '#run')
+        return False
+    open_url(url + '#run')            # 「運作」分頁會顯示恢復碼（只顯示一次）
+    return True
 
 
 def main():

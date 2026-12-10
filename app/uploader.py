@@ -46,7 +46,7 @@ def _load_rules():
 
 rules = _load_rules()
 
-TOOL_VERSION = '0.6.4'
+TOOL_VERSION = '0.6.7'
 DEFAULT_SERVER = 'https://api.sywdatalab.com'
 WEEK = timedelta(days=7)
 PERIOD_DAYS = 1           # 上傳期間的單位：每天（0.5.4 起；之前是每週）

@@ -311,6 +311,21 @@ SV_RE = [
 
 # Python 端（狀態視窗、系統匣、通知）
 PY = {
+    '聖遺物統計工具已在背景運作（右下角系統匣的圖示），開著原神時會自動記錄聖遺物的取得、強化與重塑。\n\n'
+    '要註冊這台裝置，並自動上傳紀錄到 sywdatalab.com 一起統計嗎？\n\n'
+    '・不需要帳號密碼，註冊約需數秒\n'
+    '・所有 UID 預設開啟上傳（包括註冊前的紀錄），之後可以在主畫面「運作」關閉\n'
+    '・UID 不會出現在任何公開的頁面或數據裡\n'
+    '・收集哪些資料，請看主畫面最上方的「隱私政策」\n\n'
+    '選「否」不會送出任何資料，之後也可以在主畫面「運作」註冊。':
+        'The Artifact Stats Tool is running in the background (the icon in the system tray, bottom right). While Genshin Impact is open, it records the artifacts you get, enhance and reshape.\n\n'
+        'Register this device and upload your records automatically to sywdatalab.com for the shared statistics?\n\n'
+        '• No account or password needed; registering takes a few seconds\n'
+        '• Uploading is on for every UID by default (including records from before registering); you can turn it off under “Run” on the main page\n'
+        '• UIDs never appear on any public page or in public data\n'
+        '• For what is collected, see “Privacy policy” at the top of the main page\n\n'
+        'Choose “No” and nothing is sent; you can still register later under “Run” on the main page.',
+    '註冊失敗，可以稍後在主畫面「運作」再試一次。': 'Registration failed. You can try again later under “Run” on the main page.',
     '統計工具已在背景執行，開啟原神後會自動記錄。點系統匣圖示可開啟主畫面。':
         'The stats tool is running in the background and will record automatically once Genshin Impact starts. Click the tray icon to open the main page.',
     '聖遺物統計工具': 'Artifact Stats Tool', '開啟主畫面': 'Open main page', '隱藏狀態視窗': 'Hide status window', '顯示狀態視窗': 'Show status window',

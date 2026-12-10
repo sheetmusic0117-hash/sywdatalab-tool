@@ -52,6 +52,9 @@ UI_EVERY = 0.15     # 每 0.15 秒看一次右下角按鈕（外觀沒變就用�
 PAGE_CONFIRM = 3.0  # 只看到 W/S 圖示時暫時進入強化頁；這麼久還沒從按鈕確認是強化／重塑頁就放棄
 ELSEWHERE_LEAVE = 1.0  # 按鈕確定是其他介面（準備、角色、背包…）持續這麼久就離開強化頁
 SESSION_END = 15.0   # W/S 圖示消失超過 15 秒才算離開強化頁（打開素材格子時圖示會被蓋住，可能好幾秒）
+# 停在強化／重塑頁這麼久沒有動作（強化、確認框、重塑選擇）就先寫入這段紀錄，之後再強化算新的一段
+# （2026-12-10：強化完停在強化頁 8 分鐘，紀錄要等離開強化頁才出現）
+IDLE_COMMIT = 20.0
 
 
 def pack(frame):
@@ -277,6 +280,7 @@ class Engine:
         self.marks = None          # 重塑頁目前選了哪兩列（reshape_marks）
         self.page_ok = False       # 已由按鈕確認是強化／重塑頁（只看到 W/S 時是暫時進入）
         self.entered_t = -1e9
+        self.activity_t = -1e9     # 最近一次強化／確認框／重塑選擇（IDLE_COMMIT 從這裡算）
 
     # ── 對外 ───────────────────────────────────────────────
     def feed(self, t, frame):
@@ -744,6 +748,10 @@ class Engine:
         if t - max(self.last_badge, self.alive_t) > SESSION_END:
             self._end_session(t)
             return RATE_IDLE
+        if self._idle_commit_due(t):
+            self.log(f'{t:8.2f}s ── 強化／重塑頁 {IDLE_COMMIT:g} 秒沒有動作：先寫入這段紀錄')
+            self._end_session(t, keep_page=True)
+            return RATE_PAGE
         # 「詳情」分頁與背包有米白詳情卡：卡片頂端的橘色稀有度色帶會落在標題列區域，不是強化結果；
         # 強化頁本身沒有這種卡片，所以有卡片時不觸發、也不讀強化面板
         card_now = self.card_box is not None and t - self.card_find_t < 0.25
@@ -769,6 +777,7 @@ class Engine:
             m = reshape_marks(frame)
             if m and m != self.marks:
                 self.marks = m
+                self.activity_t = t
                 self.items.append({'kind': 'reshape_marks', 't': t, 'rows': list(m)})
                 self.log(f'{t:8.2f}s 重塑頁選取：第 {m[0] + 1}、{m[1] + 1} 條')
         if t - self.last_badge > 0.3:
@@ -801,6 +810,7 @@ class Engine:
         if has_dialog(frame):
             if not self.dialog_done:
                 self.dialog_done = True
+                self.activity_t = t
                 f = pack(frame)
                 shot = self._shot(t, '確認框', buf=f)
 
@@ -841,6 +851,7 @@ class Engine:
     def _choice(self, t, frame):
         """重塑選擇畫面：背景變暗、左＝維持原狀、右＝重塑結果。兩邊面板讀一次；選鈕每幀看（點選後到按確認可能只有零點幾秒）。
         不論最後選哪邊都要記，只記採用的會造成選擇偏差（計畫書 3.3）。"""
+        self.activity_t = t
         c = self.choice
         if c is None:
             c = self.choice = {'kind': 'reshape_choice', 't': t, 'left': None, 'right': None, 'pick': None, 'tries': 0}
@@ -885,16 +896,22 @@ class Engine:
 
     def _start_burst(self, t):
         self.burst = {'start': t, 'sent': 0, 'last': -1e9, 'prev_mask': None, 'done': False}
-        self.last_onset = t
+        self.last_onset = self.activity_t = t
         self.session_steps += 1
         self.log(f'{t:8.2f}s 觸發（標題列變橘）→ 全速')
 
-    def _end_session(self, t, need_panel=False):
+    def _idle_commit_due(self, t):
+        """還在強化／重塑頁（看得到 W/S 圖示、不在素材格子或確認框裡），這段有強化過，且 IDLE_COMMIT 秒沒有動作。"""
+        return (self.state == 'page' and self.page_ok and self.session_steps > 0 and self.choice is None
+                and not self.dialog_done and t - self.last_badge <= 0.3 and t - self.activity_t >= IDLE_COMMIT)
+
+    def _end_session(self, t, need_panel=False, keep_page=False):
         """離開強化頁：等這段期間的 OCR 都做完，再組事件寫入（佇列先進先出，排在最後就保證前面都完成）。
-        need_panel：還沒確認是強化／重塑頁就結束，有讀到面板才組事件，否則整段丟掉。"""
+        need_panel：還沒確認是強化／重塑頁就結束，有讀到面板才組事件，否則整段丟掉。
+        keep_page：人還在強化頁（停太久沒動作）：先寫入這段，接著在同一頁開始新的一段（下一張穩定畫面當新的起點）。"""
         items = self.items
         self.state = 'idle'
-        if not need_panel:
+        if not need_panel and not keep_page:
             self.log(f'{t:8.2f}s ── 離開強化／重塑頁')
 
         def job(ocr):
@@ -912,4 +929,7 @@ class Engine:
                     else:
                         self.log(f"事件：重塑 {e['artifact']} 選 {e['pair']} 保底 {e['guarantee']} 命中 {e['pair_hits']}")
         self.worker.submit(job, '組事件')
+        entered, badge = self.entered_t, self.last_badge
         self._reset_upgrade()
+        if keep_page:
+            self.state, self.page_ok, self.entered_t, self.last_badge = 'page', True, entered, badge

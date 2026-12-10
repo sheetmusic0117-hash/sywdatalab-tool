@@ -662,6 +662,10 @@ TABS.forEach(([id, label]) => { const b = document.createElement('button'); b.te
   b.onclick = () => showTab(id); nav.appendChild(b); });
 let startTab = 'overview';
 try { startTab = sessionStorage.getItem('tab') || startTab; } catch (e) {}
+if (location.hash.length > 1) {      // 第一次開啟註冊後直接開「運作」看恢復碼（#run）；用過就拿掉，重新整理才會回到原本的分頁
+  startTab = location.hash.slice(1);
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+}
 showTab(TABS.some(t => t[0] === startTab) ? startTab : 'overview');
 const meta = () => document.getElementById('meta').textContent = `${DATA.sources.length} 個來源・${DATA.uids.length} 個 UID・資料時間 ${DATA.generated}`;
 meta();
