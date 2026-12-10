@@ -46,7 +46,7 @@ def _load_rules():
 
 rules = _load_rules()
 
-TOOL_VERSION = '0.6.7'
+TOOL_VERSION = '0.6.8'
 DEFAULT_SERVER = 'https://api.sywdatalab.com'
 WEEK = timedelta(days=7)
 PERIOD_DAYS = 1           # 上傳期間的單位：每天（0.5.4 起；之前是每週）
@@ -339,7 +339,7 @@ class Uploader:
 
     def send_uid_pref(self, uid):
         """還沒開始上傳時，「是否上傳 UID」的選擇（預設上傳；不論上傳與否，UID 都不會公開）。"""
-        return bool((self.settings.get('send_uid') or {}).get(uid, True))
+        return bool((self.settings.get('send_uid') or {}).get(uid, self.settings.get('send_uid_default', True)))
 
     def set_send_uid(self, uid, send):
         """開啟上傳時就決定、整段上傳期間不變（同一段期間換來換去，伺服器會把它當成兩個 UID）。"""
@@ -397,7 +397,7 @@ class Uploader:
     def auto_enable(self):
         """上傳預設開啟：已註冊時，從來沒開過上傳的 UID（包括之後才讀到的新 UID）自動開啟。
         使用者關閉過的 UID 有上傳期間紀錄，不會被自動重新開啟。"""
-        if not self.account:
+        if not self.account or self.settings.get('auto_upload') is False:     # 第一次設定時選了不自動上傳
             return []
         with self._db() as db:
             known = [r[0] for r in db.execute('SELECT uid FROM uids').fetchall() if r[0]]
@@ -829,7 +829,7 @@ class Uploader:
                     u.update(seq=seq, period_days=act[4], week_start=f'{local(ws):%Y-%m-%d %H:%M}', week_end=f'{local(we):%Y-%m-%d %H:%M}',
                              stop_at=f'{local(act[2]):%Y-%m-%d %H:%M}' if act[2] else None)
                 uids.append(u)
-        return {'registered': bool(self.account), 'account': self.account, 'version': TOOL_VERSION, 'update': self.update, 'device': self.key.device[:10] if self.key else None,
+        return {'registered': bool(self.account), 'auto_upload': self.settings.get('auto_upload') is not False, 'account': self.account, 'version': TOOL_VERSION, 'update': self.update, 'device': self.key.device[:10] if self.key else None,
                 'server': self.server, 'recovery': self.recovery, 'busy': self.busy, 'error': self.last_error,
                 'last_sync': f'{local(self.last_sync):%m-%d %H:%M}' if self.last_sync else None, 'uids': uids}
 

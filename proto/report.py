@@ -97,6 +97,17 @@ tr.grp td { background: var(--bg); padding-top: 12px; }
 .warn { color: var(--warn); }
 dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); padding: 20px 24px; width: min(860px, 94vw); max-height: 88vh; overflow: auto; }
 dialog::backdrop { background: rgba(0,0,0,.45); }
+/* 第一次設定（新安裝時跳出） */
+#setup { width: min(580px, 94vw); padding: 22px 26px; }
+.setup h2 { font-size: 19px; margin: 0 0 6px; }
+.setup .lead { margin: 0 0 14px; line-height: 1.6; }
+.setup .opt { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; margin: 8px 0; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.setup .opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.setup .opt input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+.setup .opt .sub { display: block; margin-top: 3px; line-height: 1.55; }
+.setup .opt.nested { margin-left: 28px; }
+.setup .opt.off { opacity: .45; cursor: default; }
+.setup .btns { justify-content: flex-end; margin-bottom: 0; }
 /* 工具連不上（更新重新啟動、或已結束）時的提示 */
 .offline { position: sticky; top: 0; z-index: 20; margin: 8px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--warn); background: var(--panel); color: var(--text); }
 /* 報錯 */
@@ -197,6 +208,21 @@ table.mini { width: auto; } table.mini td, table.mini th { padding: 4px 10px; }
   <section id="run"></section>
 </main>
 <dialog id="modal"><button class="x" onclick="this.parentNode.close()" aria-label="關閉">✕</button><div id="modal-body"></div></dialog>
+<dialog id="setup"><div class="setup">
+  <h2>歡迎使用聖遺物統計工具</h2>
+  <p class="lead">工具已在背景運作（右下角系統匣的圖示），開著原神時會自動記錄聖遺物的取得、強化與重塑。先決定下面幾項，之後都可以在「運作」分頁更改。</p>
+  <label class="opt"><input type="checkbox" id="su_reg" checked><span><b>註冊這台裝置</b>
+    <span class="sub">不需要帳號密碼，約需數秒。註冊後才能上傳紀錄、登入網站查看自己的資料；沒有註冊時，工具不會送出任何資料。</span></span></label>
+  <label class="opt nested"><input type="checkbox" id="su_auto" checked><span><b>自動上傳紀錄</b>
+    <span class="sub">所有 UID 自動開啟上傳，包括註冊前的紀錄，以及之後才讀到的新 UID；不想上傳的 UID 可以再關閉。不勾的話，要在「運作」逐一開啟。</span></span></label>
+  <label class="opt"><input type="checkbox" id="su_uid" checked><span><b>上傳 UID</b>
+    <span class="sub">營運者可用來確認帳號存在、擋假資料；不勾時改送一個只有這台電腦算得出的代號。<b>UID 不會出現在任何公開的頁面或數據裡。</b></span></span></label>
+  <label class="opt"><input type="checkbox" id="su_shots"><span><b>保留截圖</b>
+    <span class="sub">每張拿去辨識的遊戲畫面另存一份在這台電腦，回報讀錯時可以附圖；會佔用硬碟空間（保留 14 天、最多 2 GB）。</span></span></label>
+  <p class="sub">收集哪些資料、存在哪裡、怎麼要求刪除，請看頁面最上方的「隱私政策」。</p>
+  <p class="warn" id="su_err" hidden></p>
+  <div class="btns"><button class="btn primary" id="su_ok">完成</button></div>
+</div></dialog>
 <script>
 let DATA = __DATA__;
 const UILANG = document.documentElement.lang;
@@ -662,10 +688,6 @@ TABS.forEach(([id, label]) => { const b = document.createElement('button'); b.te
   b.onclick = () => showTab(id); nav.appendChild(b); });
 let startTab = 'overview';
 try { startTab = sessionStorage.getItem('tab') || startTab; } catch (e) {}
-if (location.hash.length > 1) {      // 第一次開啟註冊後直接開「運作」看恢復碼（#run）；用過就拿掉，重新整理才會回到原本的分頁
-  startTab = location.hash.slice(1);
-  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-}
 showTab(TABS.some(t => t[0] === startTab) ? startTab : 'overview');
 const meta = () => document.getElementById('meta').textContent = `${DATA.sources.length} 個來源・${DATA.uids.length} 個 UID・資料時間 ${DATA.generated}`;
 meta();
@@ -747,6 +769,42 @@ function runRender(st) {
   }
   upRender(st.upload);
   updRender(st);
+  setupRender(st);
+}
+
+/* ── 第一次設定（新安裝時跳出；2026-12-10，原本是 Windows 彈窗）── */
+const SETUP = { shown: false };
+function setupRender(st) {
+  if (!st.first_run || SETUP.shown) return;
+  SETUP.shown = true;
+  const d = document.getElementById('setup'), $ = id => document.getElementById(id);
+  const reg = $('su_reg'), auto = $('su_auto'), ok = $('su_ok'), err = $('su_err');
+  // 不註冊就不能自動上傳：取消勾選註冊時一併取消；再勾回來時恢復勾選
+  reg.onchange = () => {
+    auto.checked = reg.checked;
+    auto.disabled = !reg.checked;
+    auto.closest('.opt').classList.toggle('off', !reg.checked);
+  };
+  d.addEventListener('cancel', e => e.preventDefault());     // 要按「完成」才關（Esc 不關）
+  ok.onclick = async () => {
+    ok.disabled = true; err.hidden = true;
+    ok.textContent = reg.checked ? '註冊中…（約數秒）' : '儲存中…';
+    try {
+      const r = await api('/api/firstrun', {register: reg.checked, auto_upload: auto.checked, send_uid: $('su_uid').checked, shots: $('su_shots').checked});
+      if (r.ok === false) {
+        err.textContent = `註冊失敗：${SV(r.error) || ''}。可以再按一次「完成」重試，或取消勾選「註冊這台裝置」，之後再到「運作」註冊。`;
+        err.hidden = false;
+        return;
+      }
+      d.close();
+      if (reg.checked) showTab('run');           // 「運作」會顯示恢復碼（只顯示一次）
+    } catch (e) {
+      err.textContent = '工具沒有回應：' + e.message; err.hidden = false;
+    } finally {
+      ok.disabled = false; ok.textContent = '完成';
+    }
+  };
+  d.showModal();
 }
 
 /* ── 上傳（計畫書 6.2、6.6）── */
@@ -843,7 +901,7 @@ function upRender(u) {
     for (const x of u.uids) {
       const unit = x.period_days === 7 ? '週' : '天';
       const state = x.on ? `上傳中：第 ${x.seq} ${unit}（${esc(x.week_start)} ～ ${esc(x.week_end)}）<div class="sub">下次自動上傳：${esc(x.week_end)}</div>`
-        : x.stopping ? `<span class="warn">將於 ${esc(x.stop_at)} 停止</span>（當${unit}照樣上傳）` : x.ever ? '已關閉' : '即將自動開啟';
+        : x.stopping ? `<span class="warn">將於 ${esc(x.stop_at)} 停止</span>（當${unit}照樣上傳）` : x.ever ? '已關閉' : u.auto_upload ? '即將自動開啟' : '未開啟';
       const pd = x.period;
       const mo = pd ? `<div class="sub${pd.over ? ' warn' : ''}">本期 ${esc(pd.start)} ～ ${esc(pd.end)}：掉落 ${pd.drops} 件、沒點開 ${pd.missing} 件${pd.drops ? `（${Math.round(100 * pd.missing / pd.drops)}%）` : ''}${pd.over ? '：目前超過 15%，結算時仍超過的話，這一期的掉落不計入統計' : '・期末結算'}${pd.first ? '・第一期：結算通過後才計入' : ''}</div>` : '';
       const btn = x.on ? `<button class="btn" data-up="off" data-uid="${esc(x.uid)}">關閉上傳</button>`

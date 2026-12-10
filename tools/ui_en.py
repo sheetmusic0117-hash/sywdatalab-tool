@@ -49,8 +49,6 @@ PHRASES = [
     (r"""`<span class="warn">將於 ${esc(x.stop_at)} 停止</span>（當${unit}照樣上傳）`""", r"""`<span class="warn">Stops at ${esc(x.stop_at)}</span> (the rest of this ${unit} is still uploaded)`"""),
     (r"本期 ${esc(pd.start)} ～ ${esc(pd.end)}：掉落 ${pd.drops} 件、沒點開 ${pd.missing} 件", r"This period ${esc(pd.start)} – ${esc(pd.end)}: ${pd.drops} drops, ${pd.missing} unopened"),
     (r"（${Math.round(100 * pd.missing / pd.drops)}%）", r" (${Math.round(100 * pd.missing / pd.drops)}%)"),
-    (r"本月掉落 ${x.month.drops} 件、沒點開 ${x.month.missing} 件（${Math.round(100 * x.month.missing / x.month.drops)}%）",
-     r"This month: ${x.month.drops} drops, ${x.month.missing} not opened (${Math.round(100 * x.month.missing / x.month.drops)}%)"),
     (r"""<div class="sub">清單 ${x.weeks} 份</div>""", r"""<div class="sub">${x.weeks} daily lists</div>"""),
     (r"`選 ${(r.pair || []).map(p => STAT[p] || p).join('＋')}・保底 ${r.guarantee ?? '?'}・",
      r"`Chosen ${(r.pair || []).map(p => STAT[p] || p).join(' + ')} · guarantee ${r.guarantee ?? '?'} · "),
@@ -243,6 +241,23 @@ SEGS = {
     '還沒讀到 UID。進遊戲後打開背包或角色頁，讀到 UID 後會自動開啟上傳。': 'No UID read yet. Open your inventory or character screen in the game; uploading turns on automatically once a UID is read.',
     '已上傳／待上傳（筆）': 'Sent / waiting', '開啟上傳前決定；不論是否上傳，UID 都不會公開': 'Decide before turning uploading on; your UID is never made public either way',
     '已關閉': 'Off', '即將自動開啟': 'Turning on automatically',
+    # 第一次設定（2026-12-10）
+    '歡迎使用聖遺物統計工具': 'Welcome to the Artifact Stats Tool',
+    '工具已在背景運作（右下角系統匣的圖示），開著原神時會自動記錄聖遺物的取得、強化與重塑。先決定下面幾項，之後都可以在「運作」分頁更改。':
+        'The tool is running in the background (the icon in the system tray, bottom right). While Genshin Impact is open, it records the artifacts you get, enhance and reshape. Choose the options below; you can change any of them later on the “Run” tab.',
+    '不需要帳號密碼，約需數秒。註冊後才能上傳紀錄、登入網站查看自己的資料；沒有註冊時，工具不會送出任何資料。':
+        'No account or password needed; it takes a few seconds. Registering lets you upload records and sign in on the website to see your own data. Without registering, the tool sends nothing.',
+    '自動上傳紀錄': 'Upload records automatically',
+    '所有 UID 自動開啟上傳，包括註冊前的紀錄，以及之後才讀到的新 UID；不想上傳的 UID 可以再關閉。不勾的話，要在「運作」逐一開啟。':
+        'Uploading turns on for every UID, including records from before registering and UIDs seen later; you can turn it off for any UID. If unchecked, turn it on per UID on the “Run” tab.',
+    '營運者可用來確認帳號存在、擋假資料；不勾時改送一個只有這台電腦算得出的代號。':
+        'Lets the operator confirm the account exists and block fake data. If unchecked, a code that only this computer can compute is sent instead.',
+    '不會出現在任何公開的頁面或數據裡。': ' never appears on any public page or in public data.',
+    '每張拿去辨識的遊戲畫面另存一份在這台電腦，回報讀錯時可以附圖；會佔用硬碟空間（保留 14 天、最多 2 GB）。':
+        'Keeps a copy of every game screen used for recognition on this computer, so you can attach it when reporting a misread. Uses disk space (kept 14 days, up to 2 GB).',
+    '完成': 'Done', '儲存中': 'Saving', '未開啟': 'Off', '註冊失敗：': 'Registration failed: ',
+    '。可以再按一次「完成」重試，或取消勾選「註冊這台裝置」，之後再到「運作」註冊。':
+        '. Press “Done” again to retry, or uncheck “Register this device” and register later on the “Run” tab.',
     '：目前超過 15%，月底結算時仍超過的話，這個 UID 本月的掉落紀錄不計入統計': ': currently over 15%. If it is still over at month end, this UID’s drops for the month are not counted',
     '・月底結算': ' · settled at month end',
     '：目前超過 15%，結算時仍超過的話，這一期的掉落不計入統計': ': currently over 15%. If it is still over when the period settles, its drops are not counted',
@@ -311,21 +326,6 @@ SV_RE = [
 
 # Python 端（狀態視窗、系統匣、通知）
 PY = {
-    '聖遺物統計工具已在背景運作（右下角系統匣的圖示），開著原神時會自動記錄聖遺物的取得、強化與重塑。\n\n'
-    '要註冊這台裝置，並自動上傳紀錄到 sywdatalab.com 一起統計嗎？\n\n'
-    '・不需要帳號密碼，註冊約需數秒\n'
-    '・所有 UID 預設開啟上傳（包括註冊前的紀錄），之後可以在主畫面「運作」關閉\n'
-    '・UID 不會出現在任何公開的頁面或數據裡\n'
-    '・收集哪些資料，請看主畫面最上方的「隱私政策」\n\n'
-    '選「否」不會送出任何資料，之後也可以在主畫面「運作」註冊。':
-        'The Artifact Stats Tool is running in the background (the icon in the system tray, bottom right). While Genshin Impact is open, it records the artifacts you get, enhance and reshape.\n\n'
-        'Register this device and upload your records automatically to sywdatalab.com for the shared statistics?\n\n'
-        '• No account or password needed; registering takes a few seconds\n'
-        '• Uploading is on for every UID by default (including records from before registering); you can turn it off under “Run” on the main page\n'
-        '• UIDs never appear on any public page or in public data\n'
-        '• For what is collected, see “Privacy policy” at the top of the main page\n\n'
-        'Choose “No” and nothing is sent; you can still register later under “Run” on the main page.',
-    '註冊失敗，可以稍後在主畫面「運作」再試一次。': 'Registration failed. You can try again later under “Run” on the main page.',
     '統計工具已在背景執行，開啟原神後會自動記錄。點系統匣圖示可開啟主畫面。':
         'The stats tool is running in the background and will record automatically once Genshin Impact starts. Click the tray icon to open the main page.',
     '聖遺物統計工具': 'Artifact Stats Tool', '開啟主畫面': 'Open main page', '隱藏狀態視窗': 'Hide status window', '顯示狀態視窗': 'Show status window',

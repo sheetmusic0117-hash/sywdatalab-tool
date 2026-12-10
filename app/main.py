@@ -377,12 +377,15 @@ def live(a):
                     'shot_count': shot['done'] + (e.shots if e is not None else 0), 'window': status.window,
                     'engine': eng, 'uid': w.uid if w else None, 'counts': w.counts if w else None,
                     'upload': up.status() if up else {'unavailable': up_problem}, 'updater': upd.status(),
+                    'first_run': first_run_due(up, settings),
                     'lang': {'setting': settings.get('game_lang_setting', 'auto'),
                              'current': e.lang if e is not None else settings.get('game_lang', lang_default),
                              'choices': [{'code': c, 'name': lang_names[c]} for c in lang_codes]},
                     'rev': rev(), 'total': total, 'reset': reset, 'lines': new}
 
         def post(self, path, body):
+            if path == '/api/firstrun':
+                return first_run_apply(body, up, settings, set_shots, log)
             if path == '/api/shots':
                 set_shots(body.get('on'))
             elif path == '/api/lang':
@@ -682,62 +685,44 @@ def live(a):
     watcher_thread = threading.Thread(target=watcher)
     watcher_thread.start()
     if not a.no_browser:
-        if first_run_due(up, settings):
-            threading.Thread(target=first_run_prompt, args=(up, settings, log, T, url), daemon=True, name='first-run').start()
-        else:
-            open_page()
+        open_page()          # 新安裝：主畫面會先跳出「第一次設定」（first_run）
     win.mainloop()          # 狀態視窗是主迴圈（預設隱藏）；關掉視窗只是隱藏
     flags['quit'] = True
     watcher_thread.join(timeout=600)   # 萬一視窗被其他方式關掉，也要等存檔完成
 
 
-REGISTER_ASK = ('聖遺物統計工具已在背景運作（右下角系統匣的圖示），開著原神時會自動記錄聖遺物的取得、強化與重塑。\n\n'
-                '要註冊這台裝置，並自動上傳紀錄到 sywdatalab.com 一起統計嗎？\n\n'
-                '・不需要帳號密碼，註冊約需數秒\n'
-                '・所有 UID 預設開啟上傳（包括註冊前的紀錄），之後可以在主畫面「運作」關閉\n'
-                '・UID 不會出現在任何公開的頁面或數據裡\n'
-                '・收集哪些資料，請看主畫面最上方的「隱私政策」\n\n'
-                '選「否」不會送出任何資料，之後也可以在主畫面「運作」註冊。')
-
-
 def mark_existing_install(settings, new_install):
-    """第一次開啟的彈窗只給新安裝的人（沒有設定檔、也沒有資料庫）。已經在用但沒註冊的人更新後不問：直接記成問過了。"""
+    """「第一次設定」只給新安裝的人（沒有設定檔、也沒有資料庫）。已經在用但沒註冊的人更新後不問：直接記成問過了。"""
     if not new_install and 'register_asked' not in settings:
         settings['register_asked'] = False      # False＝舊使用者，沒問過也不問
         save_settings(settings)
 
 
 def first_run_due(up, settings):
-    """第一次開啟（還沒註冊、也還沒問過）：用彈窗問要不要註冊並自動上傳（2026-12-10）。"""
+    """第一次開啟（新安裝、還沒註冊、也還沒設定過）：主畫面跳出「第一次設定」（2026-12-10）。"""
     return up is not None and not up.account and 'register_asked' not in settings
 
 
-def first_run_prompt(up, settings, log, T, url, box=None, open_url=None):
-    """彈窗告訴使用者工具已在運作，問要不要註冊並自動上傳。選「是」就註冊，再打開主畫面「運作」分頁讓使用者存恢復碼；
-    選「否」照常打開主畫面。不論選哪個都只問這一次。box(文字, 標題, 樣式) 回傳按鈕代號（測試用）。"""
-    import ctypes
-    import webbrowser
-    MB_YESNO, MB_OK, MB_ICONQUESTION, MB_ICONWARNING = 0x4, 0x0, 0x20, 0x30
-    MB_TOPMOST, MB_SETFOREGROUND, IDYES = 0x40000, 0x10000, 6
-    box = box or (lambda text, title, style: ctypes.windll.user32.MessageBoxW(None, text, title, style))
-    open_url = open_url or webbrowser.open
-    title = T('聖遺物統計工具')
-    yes = box(T(REGISTER_ASK), title, MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND) == IDYES
+def first_run_apply(body, up, settings, set_shots, log):
+    """主畫面的「第一次設定」（2026-12-10，原本是 Windows 彈窗）：註冊、自動上傳、上傳 UID、保留截圖。
+    註冊失敗時回傳錯誤、不記成已設定（使用者可以重試，或取消勾選註冊先完成其他設定）。"""
+    reg = bool(body.get('register'))
+    settings['send_uid_default'] = bool(body.get('send_uid', True))   # 之後開啟上傳的 UID 預設要不要上傳 UID
+    settings['auto_upload'] = bool(body.get('auto_upload')) if reg else True   # 沒註冊：之後在「運作」註冊時照預設全部開啟
+    save_settings(settings)
+    set_shots(bool(body.get('shots')))
+    if reg and up is not None and not up.account:
+        try:
+            up.register()
+        except Exception as e:
+            log(f'── 第一次設定：註冊失敗：{e}')
+            return {'ok': False, 'error': str(e)}
     settings['register_asked'] = True
     save_settings(settings)
-    log(f'── 第一次開啟：{"選擇註冊並自動上傳" if yes else "暫不註冊"}')
-    if not yes:
-        open_url(url)
-        return False
-    try:
-        up.register()
-    except Exception as e:
-        log(f'── 註冊失敗：{e}')
-        box(T('註冊失敗，可以稍後在主畫面「運作」再試一次。') + f'\n\n{e}', title, MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND)
-        open_url(url + '#run')
-        return False
-    open_url(url + '#run')            # 「運作」分頁會顯示恢復碼（只顯示一次）
-    return True
+    log('── 第一次設定：' + '、'.join([
+        '註冊' if reg else '不註冊', *(['自動上傳' if settings['auto_upload'] else '不自動上傳'] if reg else []),
+        '上傳 UID' if settings['send_uid_default'] else '不上傳 UID', '保留截圖' if body.get('shots') else '不保留截圖']))
+    return {'ok': True}
 
 
 def main():
