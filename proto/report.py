@@ -215,7 +215,7 @@ table.mini { width: auto; } table.mini td, table.mini th { padding: 4px 10px; }
     <span class="sub">不需要帳號密碼，約需數秒。註冊後才能上傳紀錄、登入網站查看自己的資料；沒有註冊時，工具不會送出任何資料。</span></span></label>
   <label class="opt nested"><input type="checkbox" id="su_auto" checked><span><b>自動上傳紀錄</b>
     <span class="sub">所有 UID 自動開啟上傳，包括註冊前的紀錄，以及之後才讀到的新 UID；不想上傳的 UID 可以再關閉。不勾的話，要在「運作」逐一開啟。</span></span></label>
-  <label class="opt"><input type="checkbox" id="su_uid" checked><span><b>上傳 UID</b>
+  <label class="opt nested"><input type="checkbox" id="su_uid" checked><span><b>上傳 UID</b>
     <span class="sub">營運者可用來確認帳號存在、擋假資料；不勾時改送一個只有這台電腦算得出的代號。<b>UID 不會出現在任何公開的頁面或數據裡。</b></span></span></label>
   <label class="opt"><input type="checkbox" id="su_shots"><span><b>保留截圖</b>
     <span class="sub">每張拿去辨識的遊戲畫面另存一份在這台電腦，回報讀錯時可以附圖；會佔用硬碟空間（保留 14 天、最多 2 GB）。</span></span></label>
@@ -780,16 +780,17 @@ function setupRender(st) {
   const d = document.getElementById('setup'), $ = id => document.getElementById(id);
   const reg = $('su_reg'), auto = $('su_auto'), ok = $('su_ok'), err = $('su_err');
   // 不註冊就不能自動上傳：取消勾選註冊時一併取消；再勾回來時恢復勾選
+  // 「上傳 UID」也跟著註冊（2026-12-11 改成同一層）：沒註冊時不能選，保留原本的勾選
+  const uidBox = $('su_uid');
   reg.onchange = () => {
     auto.checked = reg.checked;
-    auto.disabled = !reg.checked;
-    auto.closest('.opt').classList.toggle('off', !reg.checked);
+    [auto, uidBox].forEach(b => { b.disabled = !reg.checked; b.closest('.opt').classList.toggle('off', !reg.checked); });
   };
   d.addEventListener('cancel', e => e.preventDefault());     // 要按「完成」才關（Esc 不關）
   // 註冊／儲存期間選項上鎖（2026-12-10）：結束後恢復（沒勾註冊時「自動上傳」維持不能勾）
   const boxes = ['su_reg', 'su_auto', 'su_uid', 'su_shots'].map($);
   const lock = on => {
-    boxes.forEach(b => { b.disabled = on || (b === auto && !reg.checked); b.closest('.opt').classList.toggle('off', b.disabled); });
+    boxes.forEach(b => { b.disabled = on || ((b === auto || b === uidBox) && !reg.checked); b.closest('.opt').classList.toggle('off', b.disabled); });
   };
   ok.onclick = async () => {
     ok.disabled = true; err.hidden = true; lock(true);

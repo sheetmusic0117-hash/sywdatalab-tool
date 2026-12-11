@@ -102,6 +102,7 @@ class Writer:
         self.lock_wait = {}       # 卡片序號 → 還沒套用的鎖頭變化（卡片要重讀時）
         self.counts = {'card': 0, 'lock': 0, 'enhance': 0, 'reshape': 0}   # 狀態視窗顯示用
         self.on_saved = None      # 寫入強化／重塑事件後呼叫（即時版用來更新本地紀錄頁面）
+        self.on_uid = None        # 讀到 UID 後通知（Uploader.wake：新 UID 馬上自動開啟上傳，2026-12-11）
         self.signer = None        # 記錄當下簽章（Uploader.sign_record）；沒有上傳功能時是 None
         self.drop_signer = None   # 掉落摘要的簽章（Uploader.sign_drop）
         self.tool = None          # 工具版本（記在每筆紀錄上）
@@ -149,6 +150,11 @@ class Writer:
         self.db.execute('INSERT INTO uids (uid, first_seen, last_seen) VALUES (?,?,?) '
                         'ON CONFLICT(uid) DO UPDATE SET last_seen=excluded.last_seen', (uid, h, h))
         self.db.commit()
+        if self.on_uid is not None:
+            try:
+                self.on_uid(uid)
+            except Exception:
+                pass
 
     def _seal(self, kind, when, lf, lt, note, payload):
         """寫入前用裝置私鑰簽觀察到的內容（防止本地資料庫被改過，2026-12-02）。回傳 JSON 字串。"""

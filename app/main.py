@@ -622,6 +622,8 @@ def live(a):
                 writer = Writer(a.db, log=log, res=f'{r - l}x{b - t}')
                 writer.signer = up.sign_record if up is not None else None
                 writer.drop_signer = up.sign_drop if up is not None else None
+                # 讀到 UID 馬上叫醒上傳執行緒：新 UID 立刻自動開啟上傳（之前要等下一輪，最久 10 分鐘，期間的掉落不算在上傳期間內）
+                writer.on_uid = (lambda uid: up.wake()) if up is not None else None
                 engine = Engine(writer, log, snap_dir=os.path.join(DATA_DIR, '快照'),
                                 lang_setting=a.lang or settings.get('game_lang_setting', 'auto'),
                                 lang_last=settings.get('game_lang'), on_lang=remember_lang)
