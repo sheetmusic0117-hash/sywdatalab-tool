@@ -350,12 +350,8 @@ function overview() {
   h += `<div class="grid2"><div><h2>主詞條<span class="sub">時之沙／空之杯／理之冠</span></h2>${table([['主詞條'], ['時之沙','num'], ['空之杯','num'], ['理之冠','num']], mRows)}</div>
     <div><h2>初始副詞條<span class="sub">含待激活；比例＝出現在幾成的胚子上</span></h2>${table([['副詞條'], ['次數','num'], ['比例','num']], sRows)}</div></div>`;
 
-  // 強化命中：每條副詞條被命中的次數
-  const hit = {}; let nHits = 0;
-  E.forEach(r => { const b = Object.fromEntries((r.payload.before || []).map(x => [x.stat, x.count || 0]));
-    (r.payload.after || []).forEach(x => { if (!x.stat) return; const g = (x.count || 0) - (b[x.stat] || 0); if (g > 0) { hit[x.stat] = (hit[x.stat] || 0) + g; nHits += g; } }); });
-  const hRows = Object.entries(hit).sort((a, b) => b[1] - a[1]).map(([s, n]) => `<tr><td>${STAT[s]}</td><td class="num">${n}</td><td class="num">${(100 * n / nHits).toFixed(1)}%</td></tr>`);
-  h += `<h2>強化命中<span class="sub">強化事件中每條副詞條增加的命中次數，共 ${nHits} 次</span></h2>${table([['副詞條'], ['命中','num'], ['比例','num']], hRows)}`;
+  // 強化：詞條命中率（按每件聖遺物自己的詞條算，取代原本整體的命中次數，2026-12-16）
+  h += hitRate(E);
   h += `<p class="note">樣本很少，數字只用來檢查資料是否合理，不代表機率。取得紀錄看過的都可上傳；沒點開的件數計入每 7 天結算的漏記比例。</p>`;
   document.getElementById('overview').innerHTML = h;
 }
@@ -504,6 +500,41 @@ function acquire() {
 function consume() {
   document.getElementById('consume').innerHTML = `<p class="note">被消耗的聖遺物：放進合成台、當強化素材時讀到的詳情卡。灰字＝待激活的第 4 條。</p>` +
     table(CARD_HEAD, cardRows(['synth_consume', 'enhance_fodder']));
+}
+
+/* 詞條命中率（2026-12-16）：按每件聖遺物自己的詞條算，不是整體統計。
+   每次升級（每 4 級一次，3 詞條解鎖第 4 條那次不算）都在這件的 4 條副詞條中選 1 條，所以這件有的每一條都得到 1 次「機會」。
+   命中率＝命中次數 ÷ 機會；理論上每條都是 25%。直接比各詞條的命中次數會有偏差：有雙爆的聖遺物比較常被拿去強化，雙爆自然命中最多。
+   命中次數讀圓圈數字（count）的增加；數字讀不到、變少，或合計和等級算出的升級次數對不上的紀錄不算。 */
+function rollHits(r) {
+  const p = r.payload, b = p.before || [], a = p.after || [];
+  if (b.length !== 4 || a.length !== 4 || b.some((x, i) => !x.stat || a[i].stat !== x.stat)) return null;
+  if ([...a, ...b].some(x => typeof x.count !== 'number')) return null;
+  const d = a.map((x, i) => x.count - b[i].count);
+  if (d.some(n => n < 0)) return null;
+  const rolls = Math.floor(r.level_to / 4) - Math.floor(r.level_from / 4) - (b.some(x => x.pending) ? 1 : 0);
+  if (rolls <= 0 || d.reduce((x, y) => x + y, 0) !== rolls) return null;
+  return {rolls, hits: Object.fromEntries(b.map((x, i) => [x.stat, d[i]]))};
+}
+
+function hitRate(E) {
+  const st = {};
+  let used = 0;
+  for (const r of E) {
+    const h = rollHits(r);
+    if (!h) continue;
+    used++;
+    for (const [k, n] of Object.entries(h.hits)) { st[k] = st[k] || {hit: 0, chance: 0}; st[k].hit += n; st[k].chance += h.rolls; }
+  }
+  const rows = Object.entries(st).sort((x, y) => y[1].chance - x[1].chance).map(([k, v]) => {
+    const rate = v.hit / v.chance, diff = rate - 0.25;
+    return `<tr><td>${STAT[k] || k}</td><td class="num">${v.hit}</td><td class="num">${v.chance}</td><td class="num">${(100 * rate).toFixed(1)}%</td>
+      <td class="num">${diff >= 0 ? '+' : ''}${(100 * diff).toFixed(1)}%</td></tr>`;
+  });
+  return `<h2>詞條命中率<span class="sub">按每件聖遺物自己的詞條計算，理論上每條都是 25%</span></h2>
+    <p class="note">每次升級（每 4 級一次，3 詞條解鎖第 4 條那次不算）會在這件的 4 條副詞條中選 1 條，這件有的每一條都算 1 次機會。命中率＝命中次數 ÷ 機會。
+    不直接比命中次數，是因為有雙爆的聖遺物比較常被拿去強化，雙爆的命中次數自然最多。採用 ${used} / ${E.length} 筆強化（命中次數讀不到或對不上的不算）。</p>` +
+    table([['詞條'], ['命中','num'], ['機會','num'], ['命中率','num'], ['與 25% 差','num']], rows);
 }
 
 function enhance() {

@@ -9,7 +9,6 @@ PY：狀態視窗、系統匣選單、通知等 Python 端的文字。
 
 PHRASES = [
     (r"`初始 3 詞條（${init3}/${A.length}）`", r"`Initial 3 substats (${init3}/${A.length})`"),
-    (r"強化事件中每條副詞條增加的命中次數，共 ${nHits} 次", r"rolls gained by each substat in enhance events, ${nHits} in total"),
     (r"`+${r.level_from}→+${r.level_to}（${(r.payload.steps || []).length} 門檻）`", r"`+${r.level_from}→+${r.level_to} (${(r.payload.steps || []).length} steps)`"),
     (r"・保底 ${r.payload.guarantee}・命中 ${r.payload.pair_hits}・", r" · guarantee ${r.payload.guarantee} · hits ${r.payload.pair_hits} · "),
     (r"""`${rs.length} 筆：正常 ${ok}${inf ? `・推算 ${inf}` : ''}${sus ? `・<span class="warn">可疑 ${sus}</span>` : ''}・可計入 ${rs.filter(counted).length}""",
@@ -86,6 +85,14 @@ To confirm, type the UID:`)"""),
 ]
 
 SEGS = {
+    # 強化：詞條命中率（2026-12-16）
+    '詞條命中率': 'Substat hit rate', '按每件聖遺物自己的詞條計算，理論上每條都是': 'counted per artifact on its own substats; in theory each one is',
+    '每次升級（每 4 級一次，3 詞條解鎖第 4 條那次不算）會在這件的 4 條副詞條中選 1 條，這件有的每一條都算 1 次機會。命中率＝命中次數 ÷ 機會。':
+        'Each roll (every 4 levels; the roll that unlocks the 4th substat of a 3-substat artifact is not counted) picks 1 of that artifact’s 4 substats, so each substat it has gets 1 chance. Hit rate = hits ÷ chances.',
+    '不直接比命中次數，是因為有雙爆的聖遺物比較常被拿去強化，雙爆的命中次數自然最多。採用':
+        'Raw hit counts are not compared because artifacts with both CRIT substats get enhanced more often, so CRIT naturally gets the most hits. Using',
+    '筆強化（命中次數讀不到或對不上的不算）。': 'enhance records (records whose roll counts could not be read or do not add up are skipped).',
+    '詞條': 'Substat', '命中率': 'Hit rate', '機會': 'Chances', '與 25% 差': 'vs 25%',
     # 標點（被 ${} 切開時單獨出現）
     '（': ' (', '）': ')', '、': ', ', '：': ': ', '；': '; ', '。': '. ', '，': ', ', '／': '/', '＋': ' + ', '～': '–', '？': '?',
     # 頂端列、標題

@@ -151,7 +151,7 @@ def assemble(items):
                 'after_source': after['tab'] if after['banner'] is None else 'banner',
                 # 橫幅多半拍到「副詞條尚未揭曉」的瞬間：那時的命中次數是上一個門檻的狀態
                 'steps': [{'level': s['level'], 'state_level': s['level'] if settled(s, enh_base['init3']) else s['level'] - 4,
-                           'subs': s['subs']} for s in enh_seq if s['banner'] is not None],
+                           'subs': s['subs']} for s in enh_seq if s['banner'] is not None or s.get('step')],
                 'consistent': settled(after, enh_base['init3']),
             })
         enh_base, enh_seq = None, []
@@ -268,7 +268,10 @@ def assemble(items):
             elif higher:
                 if enh_seq and enh_seq[-1]['banner'] is not None and enh_seq[-1]['level'] == s['level']:
                     if settled(s, enh_base['init3']) or not settled(enh_seq[-1], enh_base['init3']):
-                        enh_seq[-1] = s   # 同一門檻讀到兩次：留命中已揭曉的那次
+                        # 同一門檻讀到兩次：留命中已揭曉的那次。換成強化後的頁面時仍算這個門檻的結果
+                        # （2026-12-11：+0→+15 橫幅的第 4 條名稱沒讀到，被頁面取代後這次強化變成 0 個門檻）
+                        s['step'] = True
+                        enh_seq[-1] = s
                 else:
                     enh_seq.append(s) # 門檻橫幅，或強化後的頁面
                 if s['banner'] is None and settled(s, enh_base['init3']):
