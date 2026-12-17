@@ -2482,5 +2482,113 @@
     }
    }
   }
+ },
+ {
+  "id": 15049,
+  "name": "肇史之遗",
+  "en": "Epochal Advent",
+  "pieces": {
+   "flower": "恩典之华",
+   "plume": "承命之翎",
+   "sands": "含信之晷",
+   "goblet": "坚贞之盏",
+   "circlet": "公义之冕"
+  },
+  "names": {
+   "zh-Hant": {
+    "name": "肇史之遺",
+    "pieces": {
+     "flower": "恩典之華",
+     "plume": "承命之翎",
+     "sands": "含信之晷",
+     "goblet": "堅貞之盞",
+     "circlet": "公義之冕"
+    }
+   },
+   "en": {
+    "name": "Epochal Advent",
+    "pieces": {
+     "flower": "Blossom of Grace",
+     "plume": "Pinion of Ordained Duty",
+     "sands": "Sundial of the Everfaithful",
+     "goblet": "Chalice of Steadfastness",
+     "circlet": "Crown of Righteousness"
+    }
+   },
+   "ja": {
+    "name": "創始の遺物",
+    "pieces": {
+     "flower": "恩寵の華",
+     "plume": "承命の羽",
+     "sands": "信仰の日時計",
+     "goblet": "貞節の杯",
+     "circlet": "正義の冠"
+    }
+   },
+   "ko": {
+    "name": "창세의 유물",
+    "pieces": {
+     "flower": "은총의 꽃",
+     "plume": "충성의 깃털",
+     "sands": "신념의 시계",
+     "goblet": "지조의 잔",
+     "circlet": "공정의 왕관"
+    }
+   }
+  }
+ },
+ {
+  "id": 15050,
+  "name": "遥天奉翠华引",
+  "en": "Empyrean Sojourn",
+  "pieces": {
+   "flower": "尘露一捻",
+   "plume": "清溪拾羽",
+   "sands": "玉漏眠迟",
+   "goblet": "韶景倾杯",
+   "circlet": "晴云选冠"
+  },
+  "names": {
+   "zh-Hant": {
+    "name": "遙天奉翠華引",
+    "pieces": {
+     "flower": "塵露一捻",
+     "plume": "清溪拾羽",
+     "sands": "玉漏眠遲",
+     "goblet": "韶景傾杯",
+     "circlet": "晴雲選冠"
+    }
+   },
+   "en": {
+    "name": "Empyrean Sojourn",
+    "pieces": {
+     "flower": "Blossom of the Ephemeral Dawn",
+     "plume": "Plume of the Crystal Rill",
+     "sands": "Sundial of the Lingering Hours",
+     "goblet": "Goblet of Vernal Splendor",
+     "circlet": "Circlet of the Sunlit Firmament"
+    }
+   },
+   "ja": {
+    "name": "遥天奉翠華引",
+    "pieces": {
+     "flower": "露滴る塵の花",
+     "plume": "清流の拾い羽",
+     "sands": "宵張の玉時計",
+     "goblet": "春景に交す杯",
+     "circlet": "晴き雲の宝冠"
+    }
+   },
+   "ko": {
+    "name": "옥빛 하늘 노래",
+    "pieces": {
+     "flower": "속세의 들꽃",
+     "plume": "계곡의 깃털",
+     "sands": "심야의 시계",
+     "goblet": "봄날의 술잔",
+     "circlet": "구름의 옥관"
+    }
+   }
+  }
  }
 ]

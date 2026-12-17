@@ -71,6 +71,22 @@ def sub_sig(s):
     return tuple((x['stat'], x['value'], x['count']) for x in s['subs'])
 
 
+def fill_left(left, page):
+    """選擇畫面左邊（重塑前）圓圈沒讀到的列：同一列重塑頁讀到的命中次數（詞條、數值都一樣才用），否則用數值的唯一拆法。
+    （2026-12-16：左邊暴擊傷害 31.1 圓圈讀成 None，重塑頁讀到 4，結果被當成 0，總命中 1 → 5 被標成可疑）"""
+    out = []
+    for i, x in enumerate(left):
+        if x['count'] is None and x['stat']:
+            x = dict(x)
+            p = page[i] if page and len(page) == len(left) else None
+            if p and p['stat'] == x['stat'] and p['count'] is not None and abs(p['value'] - x['value']) < 0.05:
+                x['count'] = p['count']
+            elif len(x.get('k') or []) == 1:
+                x['count'] = x['k'][0] - 1
+        out.append(x)
+    return out
+
+
 def fill_hidden(s, ref):
     """名稱被遮住、或圓圈讀不到（命中次數未知）的列：
     名稱依位置沿用 ref（同一件的上一個狀態）；命中次數用數值的唯一拆法，否則沿用 ref 再看數值有沒有變大。"""
@@ -217,7 +233,16 @@ def assemble(items):
             if right and len(right['subs']) == 4 and all(x['stat'] for x in right['subs']):
                 base = dict(rs_base or {}, t=(rs_base or it)['t'])
                 if left and len(left['subs']) == 4:
-                    base['subs'] = left['subs']        # 選擇畫面左邊有圓圈命中數，比重塑頁可靠
+                    base['subs'] = fill_left(left['subs'], (rs_base or {}).get('subs'))   # 選擇畫面左邊有圓圈命中數，比重塑頁可靠
+                if choice_ev is not None and 'subs' in base and choice_ev['_sig'] == {'original': sub_sig(base), 'result': sub_sig(right)}:
+                    # 同一個選擇畫面讀到第二次（2026-12-16：先「未看到選了哪邊」、0.5 秒後「維持原狀」，存成兩筆）：
+                    # 併進前一筆，只補上選了哪邊
+                    kept = {'left': 'original', 'right': 'result'}.get(it.get('pick'))
+                    if kept and not choice_ev['kept']:
+                        choice_ev['kept'] = kept
+                        choice_ev['warnings'] = [w for w in choice_ev['warnings'] if w != '沒看到選了哪一邊']
+                    choice_ev['shots'] += shots_of(it)
+                    continue
                 if 'subs' in base:
                     base.setdefault('crumb', None)
                     kept = {'left': 'original', 'right': 'result'}.get(it.get('pick'))
