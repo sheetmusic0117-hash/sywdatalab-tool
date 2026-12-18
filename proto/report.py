@@ -217,6 +217,8 @@ table.mini { width: auto; } table.mini td, table.mini th { padding: 4px 10px; }
     <span class="sub">所有 UID 自動開啟上傳，包括註冊前的紀錄，以及之後才讀到的新 UID；不想上傳的 UID 可以再關閉。不勾的話，要在「運作」逐一開啟。</span></span></label>
   <label class="opt nested"><input type="checkbox" id="su_uid" checked><span><b>上傳 UID</b>
     <span class="sub">營運者可用來確認帳號存在、擋假資料；不勾時改送一個只有這台電腦算得出的代號。<b>UID 不會出現在任何公開的頁面或數據裡。</b></span></span></label>
+  <label class="opt"><input type="checkbox" id="su_boot" checked><span><b>開機時自動啟動</b>
+    <span class="sub">登入 Windows 後在背景啟動工具（不會打開主畫面），玩原神前不用先手動開工具，也不會漏記。</span></span></label>
   <label class="opt"><input type="checkbox" id="su_shots"><span><b>保留截圖</b>
     <span class="sub">每張拿去辨識的遊戲畫面另存一份在這台電腦，回報讀錯時可以附圖；會佔用硬碟空間（保留 14 天、最多 2 GB）。</span></span></label>
   <p class="sub">收集哪些資料、存在哪裡、怎麼要求刪除，請看頁面最上方的「隱私政策」。</p>
@@ -745,6 +747,7 @@ function runSkeleton() {
   el.innerHTML = `<div class="runhead"><span class="lamp" id="rl"></span><span class="big" id="rmode">連線中…</span><span class="sub" id="rerr"></span></div>
     <div class="kv" id="rkv"></div>
     <div class="btns">
+      <button class="btn" id="bBoot" title="開機登入 Windows 後在背景自動啟動工具（不打開主畫面），玩原神時不用先手動開工具"></button>
       <button class="btn" id="bShots" title="每張送去讀字的畫面都另存一份，檔名含秒數與種類，可以對照工作日誌檢查。有開啟上傳時，讀取不完整的紀錄會自動附上對應截圖（UID 已塗掉）。最多保留 14 天、總量 2 GB，較舊的自動刪除（報錯用到的截圖會保留）"></button>
       <button class="btn" id="bShotDir">開啟截圖資料夾</button>
       <button class="btn" id="bWin"></button>
@@ -757,6 +760,7 @@ function runSkeleton() {
     <div class="logbox" id="rlog"></div>`;
   const act = (path, body) => async () => { try { await api(path, body()); poll(); } catch (e) { alert('工具沒有回應：' + e.message); } };
   document.getElementById('bShots').onclick = act('/api/shots', () => ({on: !RUN.st.shots}));
+  document.getElementById('bBoot').onclick = act('/api/autostart', () => ({on: !(RUN.st.autostart || {}).on}));
   document.getElementById('bShotDir').onclick = act('/api/open', () => ({what: 'shots'}));
   document.getElementById('bLogDir').onclick = act('/api/open', () => ({what: 'logs'}));
   document.getElementById('bWin').onclick = act('/api/window', () => ({show: !RUN.st.window}));
@@ -785,11 +789,17 @@ function runRender(st) {
     ['背景讀字', e ? `排隊 ${e.queue} 件${e.queue >= 10 ? '（落後中）' : ''}・已完成 ${e.done} 件・累計 ${e.busy.toFixed(0)} 秒` : '—'],
     ['介面語言', st.lang ? (LANGNAME(st.lang, st.lang.current) + (st.lang.setting === 'auto' ? '（自動判斷）' : '（手動設定）')) : '—'],
     ['UID', st.uid || '尚未讀到'], ['本次紀錄', c ? `詳情卡 ${c.card}・鎖頭變化 ${c.lock}・強化 ${c.enhance}・重塑 ${c.reshape}` : '—'],
-    ['保留截圖', st.shots ? `開啟・本次已存 ${st.shot_count} 張（${st.shot_dir}）・最多保留 14 天、2 GB，較舊的自動刪除・紀錄旁的「截圖」可以對照讀出那筆的畫面` : '關閉'], ['狀態視窗', st.window ? '顯示中' : '隱藏（在背景執行）']];
+    ['保留截圖', st.shots ? `開啟・本次已存 ${st.shot_count} 張（${st.shot_dir}）・最多保留 14 天、2 GB，較舊的自動刪除・紀錄旁的「截圖」可以對照讀出那筆的畫面` : '關閉'], ['狀態視窗', st.window ? '顯示中' : '隱藏（在背景執行）'],
+    ['開機自動啟動', !st.autostart ? '—' : !st.autostart.available ? '這個執行方式不支援（只有正式安裝的工具會設定）'
+      : st.autostart.error ? '設定失敗：' + st.autostart.error : st.autostart.on ? '開啟・登入 Windows 後在背景啟動' : '關閉']];
   document.getElementById('rkv').innerHTML = rows.map(([k, v]) => `<span class="k">${k}</span><span class="${k === '背景讀字' && e && e.queue >= 10 ? 'warn' : ''}">${esc(v)}</span>`).join('');
   const bShots = document.getElementById('bShots');
   bShots.textContent = st.shots ? '保留截圖：開' : '保留截圖：關';
   bShots.className = 'btn' + (st.shots ? ' on' : '');
+  const bBoot = document.getElementById('bBoot'), boot = st.autostart || {};
+  bBoot.hidden = !boot.available;
+  bBoot.textContent = boot.on ? '開機自動啟動：開' : '開機自動啟動：關';
+  bBoot.className = 'btn' + (boot.on ? ' on' : '');
   document.getElementById('bWin').textContent = st.window ? '隱藏狀態視窗' : '顯示狀態視窗';
   const sel = document.getElementById('rlang');
   if (st.lang && document.activeElement !== sel) {
@@ -819,7 +829,7 @@ function setupRender(st) {
   };
   d.addEventListener('cancel', e => e.preventDefault());     // 要按「完成」才關（Esc 不關）
   // 註冊／儲存期間選項上鎖（2026-12-10）：結束後恢復（沒勾註冊時「自動上傳」維持不能勾）
-  const boxes = ['su_reg', 'su_auto', 'su_uid', 'su_shots'].map($);
+  const boxes = ['su_reg', 'su_auto', 'su_uid', 'su_boot', 'su_shots'].map($);
   const lock = on => {
     boxes.forEach(b => { b.disabled = on || ((b === auto || b === uidBox) && !reg.checked); b.closest('.opt').classList.toggle('off', b.disabled); });
   };
@@ -827,7 +837,7 @@ function setupRender(st) {
     ok.disabled = true; err.hidden = true; lock(true);
     ok.textContent = reg.checked ? '註冊中…（約數秒）' : '儲存中…';
     try {
-      const r = await api('/api/firstrun', {register: reg.checked, auto_upload: auto.checked, send_uid: $('su_uid').checked, shots: $('su_shots').checked});
+      const r = await api('/api/firstrun', {register: reg.checked, auto_upload: auto.checked, send_uid: $('su_uid').checked, shots: $('su_shots').checked, autostart: $('su_boot').checked});
       if (r.ok === false) {
         err.textContent = `註冊失敗：${SV(r.error) || ''}。可以再按一次「完成」重試，或取消勾選「註冊這台裝置」，之後再到「運作」註冊。`;
         err.hidden = false;

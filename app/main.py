@@ -258,6 +258,23 @@ def live(a):
     report_path = os.path.join(DATA_DIR, '本地紀錄.html')
     shot = {'on': bool(settings.get('shots')), 'dir': None, 'done': 0}   # done：已結束的記錄段存了幾張
 
+    # 開機自動啟動（2026-12-19）：預設開啟；每次啟動依設定重寫登錄檔（安裝資料夾換了也跟著更新）
+    import autostart
+    boot = {'available': autostart.available(DATA_DIR), 'error': None}
+
+    def set_autostart(on, startup=False):
+        settings['autostart'] = bool(on)
+        if not startup:
+            save_settings(settings)
+        if boot['available']:
+            boot['error'] = autostart.apply(bool(on))
+            if boot['error']:
+                log(f'── 開機自動啟動設定失敗：{boot["error"]}')
+            elif not startup:
+                log('── 開機自動啟動：' + ('開' if on else '關'))
+
+    set_autostart(settings.get('autostart', True), startup=True)
+
     def new_shot_dir():
         shot['dir'] = os.path.join(SHOT_DIR, f'{datetime.now():%Y-%m-%d_%H%M%S}')
         shot['done'] = 0
@@ -373,6 +390,7 @@ def live(a):
                        'why': getattr(getattr(status, 'src', None), 'why', None),
                        'screen': e.screen_text() if hasattr(e, 'screen_text') else None}
             return {'mode': status.mode, 'error': status.error, 'game': status.game, 'recording': status.recording,
+                    'autostart': {'on': settings.get('autostart', True), 'available': boot['available'], 'error': boot['error']},
                     'shots': shot['on'], 'shot_dir': os.path.abspath(shot['dir']) if shot['dir'] else None,
                     'shot_count': shot['done'] + (e.shots if e is not None else 0), 'window': status.window,
                     'engine': eng, 'uid': w.uid if w else None, 'counts': w.counts if w else None,
@@ -385,7 +403,10 @@ def live(a):
 
         def post(self, path, body):
             if path == '/api/firstrun':
-                return first_run_apply(body, up, settings, set_shots, log)
+                return first_run_apply(body, up, settings, set_shots, log, set_autostart)
+            if path == '/api/autostart':
+                set_autostart(bool(body.get('on')))
+                return {'ok': boot['error'] is None, 'error': boot['error']}
             if path == '/api/shots':
                 set_shots(body.get('on'))
             elif path == '/api/lang':
@@ -705,14 +726,16 @@ def first_run_due(up, settings):
     return up is not None and not up.account and 'register_asked' not in settings
 
 
-def first_run_apply(body, up, settings, set_shots, log):
-    """主畫面的「第一次設定」（2026-12-10，原本是 Windows 彈窗）：註冊、自動上傳、上傳 UID、保留截圖。
+def first_run_apply(body, up, settings, set_shots, log, set_autostart=None):
+    """主畫面的「第一次設定」（2026-12-10，原本是 Windows 彈窗）：註冊、自動上傳、上傳 UID、保留截圖、開機自動啟動。
     註冊失敗時回傳錯誤、不記成已設定（使用者可以重試，或取消勾選註冊先完成其他設定）。"""
     reg = bool(body.get('register'))
     settings['send_uid_default'] = bool(body.get('send_uid', True))   # 之後開啟上傳的 UID 預設要不要上傳 UID
     settings['auto_upload'] = bool(body.get('auto_upload')) if reg else True   # 沒註冊：之後在「運作」註冊時照預設全部開啟
     save_settings(settings)
     set_shots(bool(body.get('shots')))
+    if set_autostart is not None:
+        set_autostart(bool(body.get('autostart', True)))
     if reg and up is not None and not up.account:
         try:
             up.register()
@@ -723,7 +746,8 @@ def first_run_apply(body, up, settings, set_shots, log):
     save_settings(settings)
     log('── 第一次設定：' + '、'.join([
         '註冊' if reg else '不註冊', *(['自動上傳' if settings['auto_upload'] else '不自動上傳'] if reg else []),
-        '上傳 UID' if settings['send_uid_default'] else '不上傳 UID', '保留截圖' if body.get('shots') else '不保留截圖']))
+        '上傳 UID' if settings['send_uid_default'] else '不上傳 UID', '保留截圖' if body.get('shots') else '不保留截圖',
+        '開機自動啟動' if body.get('autostart', True) else '開機不自動啟動']))
     return {'ok': True}
 
 

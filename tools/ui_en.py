@@ -85,6 +85,15 @@ To confirm, type the UID:`)"""),
 ]
 
 SEGS = {
+    # 開機自動啟動（2026-12-19）
+    '開機時自動啟動': 'Start with Windows', '開機自動啟動': 'Start with Windows',
+    '開機自動啟動：開': 'Start with Windows: on', '開機自動啟動：關': 'Start with Windows: off',
+    '登入 Windows 後在背景啟動工具（不會打開主畫面），玩原神前不用先手動開工具，也不會漏記。':
+        'Starts the tool in the background when you sign in to Windows (the main page does not open), so you never have to start it before playing and nothing is missed.',
+    '開機登入 Windows 後在背景自動啟動工具（不打開主畫面），玩原神時不用先手動開工具':
+        'Start the tool in the background when you sign in to Windows (the main page does not open), so you do not have to start it before playing',
+    '這個執行方式不支援（只有正式安裝的工具會設定）': 'Not available when run this way (only the installed tool sets it)',
+    '開啟・登入 Windows 後在背景啟動': 'On · starts in the background when you sign in to Windows', '設定失敗：': 'Could not set: ',
     # 強化：詞條命中率（2026-12-16）
     '詞條命中率': 'Substat hit rate', '按每件聖遺物自己的詞條計算，理論上每條都是': 'counted per artifact on its own substats; in theory each one is',
     '每次升級（每 4 級一次，3 詞條解鎖第 4 條那次不算）會在這件的 4 條副詞條中選 1 條，這件有的每一條都算 1 次機會。命中率＝命中次數 ÷ 機會。':
