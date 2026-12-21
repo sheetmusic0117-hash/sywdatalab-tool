@@ -273,7 +273,9 @@ class Engine:
         self.dialog_done = False
         self.session_steps = 0
         self.exit_tries = 0
-        self.exit_done = False
+        # 每場各自一份（跟 burst 一樣由工作帶著走）：讀字排隊時，上一場的詳情頁可能在下一場離開之後才讀完，
+        # 共用旗標會讓下一場的詳情頁被當成讀過而跳過（2026-12-20：流離者的晶淚 +20 的命中因此漏掉）
+        self.exit = {'done': False}
         self.burst = None
         self.page_seq = 0
         self.choice = None         # 重塑選擇畫面「请选择要保留的结果」
@@ -784,20 +786,20 @@ class Engine:
             # W/S 圖示消失：可能離開（+20 後跳回詳情頁），也可能只是打開素材格子
             stable = self.prev is not None and (self.prev[1] != mask).mean() < TEXT_STABLE and mask.mean() > 0.002
             self.prev = (th, mask)
-            if stable and self.session_steps and not self.exit_done and self.exit_tries < 4 and t >= self.retry_at:
+            if stable and self.session_steps and not self.exit['done'] and self.exit_tries < 4 and t >= self.retry_at:
                 self.exit_tries += 1
                 self.retry_at = t + 0.3
                 f = pack(frame)
                 shot = self._shot(t, '離開詳情頁', buf=f)
 
-                def job(ocr, f=f, t=t, items=self.items, shot=shot):
-                    if self.exit_done:
+                def job(ocr, f=f, t=t, items=self.items, shot=shot, ex=self.exit):
+                    if ex['done']:
                         return
                     d = read_detail(ocr, unpack(f))
                     if d and len(d['subs']) >= 3:
                         d.update(kind='snap', t=t, crumb=None, checkpoint=False, shot=shot)
                         items.append(d)
-                        self.exit_done = True
+                        ex['done'] = True
                         self.log(f"{t:8.2f}s 詳情頁 Lv{d['main']['level']} {d.get('name')}")
                 self.worker.submit(job, '離開詳情頁')
             return RATE_PAGE
