@@ -77,6 +77,31 @@ def card_thumb(crop):
     return thumb(c)
 
 
+SAME_TEXT = 0.01    # 副詞條文字差異低於這個比例＝同一張卡
+
+
+def card_text(crop):
+    """卡片副詞條那幾行的深色文字遮罩（原解析度，不縮小）。
+    同一部位同名、數值不同的兩件，平均縮圖只差 0.46～1.04，離「同一張卡」的門檻 0.3 太近，
+    只差一個數字的兩件更可能低於門檻（2026-12-25：合成台一次 10 件、活動獎勵一次好幾件，
+    同名的第二件被當成「同一張／回到上一張」而沒讀，「沒點開」的比例因此異常地高）。
+    原解析度下同一張卡的文字像素完全一樣（鎖頭切換也一樣）。"""
+    import cv2
+    h, w = crop.shape[:2]
+    r = crop[int(0.44 * h):int(0.62 * h), int(0.06 * w):int(0.94 * w)]
+    if r.size == 0:
+        return None
+    return cv2.cvtColor(r, cv2.COLOR_BGR2GRAY) < 120
+
+
+def text_diff(a, b):
+    """兩個文字遮罩不同的像素 ÷ 文字像素。寧可判成不同：多讀一次同一張卡，writer 會當重複略過；
+    判成相同卻是不同件，那件就漏了。"""
+    if a is None or b is None or a.shape != b.shape:
+        return 1.0
+    return (a != b).sum() / max(1, a.sum(), b.sum())
+
+
 class OcrWorker(threading.Thread):
     """單一背景執行緒依序執行工作（RapidOCR 不保證可多執行緒共用）。"""
 
@@ -240,7 +265,9 @@ class Engine:
         self.card_last = None      # 上一張送去 OCR 的卡片縮圖（判斷換卡）
         self.card_seq = 0          # 最後一個編號（新卡 +1）
         self.card_cur = 0          # 畫面上這張卡的編號：回到最近讀過的卡時是那張的編號，鎖頭要記在它上面
-        self.card_recent = collections.deque(maxlen=6)   # 最近讀過的卡片：(縮圖, 編號)
+        self.card_last_text = None # 上一張送去 OCR 的卡片副詞條文字（card_text）
+        self.card_recent = collections.deque(maxlen=6)   # 最近讀過的卡片：(縮圖, 副詞條文字, 編號)
+        self.card_vis = None       # 這次卡片出現：{'t0', 'read', 'stable'}（沒讀到就消失時記一行日誌，查漏記用）
         self.card_lock = None
         self.lock_pending = None
         self.card_retry = None     # (seq, 第幾次, 最早重讀時間)：卡片 OCR 讀不出來（例如提示文字蓋住等級）時，同一張卡再讀
@@ -450,7 +477,10 @@ class Engine:
             self.card_find_t = t
             if self.card_box is None:
                 self.card_prev, self.card_steady = None, False
+                self._card_gone(t)
                 return RATE_IDLE
+            if self.card_vis is None:
+                self.card_vis = {'t0': t, 'read': False, 'stable': 0, 'stars': self.card_box[4]}
         box = self.card_box
         # 鎖頭：每幀都看（約 0.02 毫秒）
         locked = card_locked(frame, box)
@@ -481,6 +511,7 @@ class Engine:
             self.card_find_t = t
             if nb is None:
                 self.card_box, self.card_prev = None, None
+                self._card_gone(t)
                 return RATE_IDLE
             if nb[:4] != box[:4]:
                 self.card_prev = None        # 框變了：之前的縮圖不能比
@@ -491,37 +522,59 @@ class Engine:
         stable = self.card_prev is not None and self.card_prev.shape == th.shape and np.abs(self.card_prev - th).mean() < 1
         self.card_prev = th
         self.card_steady = stable
+        if self.card_vis is not None:
+            self.card_vis['stars'] = stars if stars is not None else self.card_vis['stars']
+            self.card_vis['stable'] += bool(stable)
         if stable and stars != 5:
             return RATE_CARD           # 只記五星：標題列顏色已知不是五星（素材、四星、道具說明卡）就不送 OCR
         # 同一張卡重看約 0.05；同一部位同名的不同件（圖一樣、只有數值不同）約 0.97，門檻要低於它
-        same = lambda a: a.shape == th.shape and np.abs(a - th).mean() < SAME_CARD
+        # 縮圖相近之外，副詞條文字也要一樣才算同一張（見 card_text）
+        txt = card_text(crop) if stable else None
+        same = lambda a, at: a.shape == th.shape and np.abs(a - th).mean() < SAME_CARD and text_diff(at, txt) < SAME_TEXT
         rt = self.card_retry
-        if stable and rt and rt[0] == self.card_cur and t >= rt[2] and self.card_last is not None and same(self.card_last):
+        if stable and rt and rt[0] == self.card_cur and t >= rt[2] and self.card_last is not None and same(self.card_last, self.card_last_text):
             # 同一張卡上次沒讀出來（2026-12-10：強化選素材點到上鎖的聖遺物，「此裝備已鎖定」提示蓋住 +20）：隔一下再讀，最多 3 次
             self.card_retry = None
+            self._card_seen()
             self._card_job(rt[0], crop.copy(), stars, locked, t, frame, tries=rt[1] + 1)
             return RATE_CARD
         back = None
-        if stable and self.card_last is not None and not same(self.card_last):
-            back = next((s for a, s in reversed(self.card_recent) if same(a)), None)
+        if stable and self.card_last is not None and not same(self.card_last, self.card_last_text):
+            back = next((s for a, at, s in reversed(self.card_recent) if same(a, at)), None)
         if back is not None:
             # 回到最近讀過的卡（滑鼠來回、懸停效果）：不重讀，但之後的鎖頭記在這張上
             # （2026-12-10：看了下一件又點回上一件按上鎖，鎖頭記到下一件，之後又被當成「解鎖」）
-            self.card_last = th
+            if back != self.card_cur:
+                self.log(f'{t:8.2f}s 回到卡片 #{back}（不重讀）')
+            self.card_last, self.card_last_text = th, txt
             self.card_cur = back
             self.card_lock = locked
             self.lock_pending = None
+            self._card_seen()
             return RATE_CARD
-        if stable and (self.card_last is None or not same(self.card_last)):
-            self.card_last = th
+        if stable and self.card_last is not None:
+            self._card_seen()            # 還是同一張（已讀過）
+        if stable and (self.card_last is None or not same(self.card_last, self.card_last_text)):
+            self.card_last, self.card_last_text = th, txt
             self.card_seq += 1
             self.card_cur = self.card_seq
-            self.card_recent.append((th, self.card_seq))
+            self.card_recent.append((th, txt, self.card_seq))
             self.card_lock = locked
             self.card_retry = None
             self._want_uid(t, frame)
+            self._card_seen()
             self._card_job(self.card_seq, crop.copy(), stars, locked, t, frame)
         return RATE_CARD
+
+    def _card_seen(self):
+        if self.card_vis is not None:
+            self.card_vis['read'] = True
+
+    def _card_gone(self, t):
+        """卡片消失。五星卡出現過卻沒有讀（一直沒穩定）時記一行，之後查「沒點開」比例異常可以對照。"""
+        v, self.card_vis = self.card_vis, None
+        if v and not v['read'] and v['stars'] == 5 and t - v['t0'] >= 0.15:
+            self.log(f"{v['t0']:8.2f}s 五星卡片顯示 {t - v['t0']:.2f} 秒，沒穩定到可以讀（穩定 {v['stable']} 次）")
 
     def _card_job(self, seq, crop, stars, locked, t, frame, tries=0):
         x0, y0, x1, y1, _ = self.card_box
