@@ -148,10 +148,11 @@ def match_piece(label):
 
 TITLE_WORDS = tuple(lang.words('reward_title'))       # 「獲得」標題
 DOMAIN_WORDS = tuple(lang.words('domain_buttons'))   # 秘境結算的「退出秘境」「繼續挑戰」
+STYGIAN_WORDS = tuple(lang.words('stygian_corner'))  # 幽境危戰領取時左上角的「階段獎勵進度」「已累積」
 
 
 def read_reward(ocr, frame, tiles):
-    """讀格子下方的名稱與底部按鈕。回傳 {'kind': 'domain'／'list', 'items': [{'five', 'label', 'piece'}...]}。"""
+    """讀格子下方的名稱與底部按鈕。回傳 {'kind': 'domain'／'stygian'／'list', 'items': [{'five', 'label', 'piece'}...]}。"""
     H, W = frame.shape[:2]
     # 每個格子的名稱分開辨識（只辨識不偵測：相鄰名稱不會黏在一起，也比較快）
     crops = []
@@ -181,11 +182,18 @@ def read_reward(ocr, frame, tiles):
         kind = None                       # 不是獲得列表
     else:
         kind = 'domain' if any(w in words for w in DOMAIN_WORDS) else 'list'
+    corner = ''
+    if kind == 'list':
+        # 幽境危戰（地脈之花）的獲得列表左上角有「階段獎勵進度 100/120」「已累積 1120」（2026-12-26）
+        left, _ = ocr(frame[int(0.04 * H):int(0.28 * H), 0:int(0.22 * W)])
+        corner = ''.join(txt for _, txt, _ in (left or []))
+        if any(w in corner for w in STYGIAN_WORDS):
+            kind = 'stygian'
     # 一排被畫面左右切掉（可以捲動）：看不到全部格子。沒有名稱、或最後一格看得到的還是五星，就不知道五星總共幾件
     clipped = tiles[0]['x0'] < 0.05 * W or tiles[-1]['x1'] > 0.95 * W
     named = any(x['piece'] for x in items)
     open_ended = clipped and (not named or tiles[-1]['five'])
-    return {'kind': kind, 'items': items, 'buttons': words, 'title': title, 'open_ended': open_ended,
+    return {'kind': kind, 'items': items, 'buttons': words, 'title': title, 'corner': corner, 'open_ended': open_ended,
             'crops': crops}   # 各格名稱的小圖（判斷介面語言用）
 
 

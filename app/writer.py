@@ -236,7 +236,7 @@ class Writer:
         self.batch_end()
         self.batch = {'id': uuid.uuid4().hex[:12], 'source': source, 'need': [x.get('piece') for x in items],
                       'got': [], 'left': list(range(len(items))), 'extra': 0, 'open': open_ended}
-        self.log(f'── 獲得列表：{ {"domain": "秘境", "synth": "合成台"}.get(source, "其他") }，五星聖遺物 {len(items)} 件')
+        self.log(f'── 獲得列表：{ {"domain": "秘境", "synth": "合成台", "stygian": "幽境危戰"}.get(source, "其他") }，五星聖遺物 {len(items)} 件')
         # 上一批結束之後點開、還沒歸到任何一批的取得卡（列表可能在第一張卡之後才偵測到）
         for at, rid, art in list(self.recent_acq):
             if at > self.closed_t and at > t - 20 and rid not in self.assigned:
@@ -298,7 +298,7 @@ class Writer:
                             (source, int(ok), json.dumps(p, ensure_ascii=False), rid))
 
     def _drop(self, b, n, seen):
-        src = b['source'] if b['source'] in ('domain', 'synth') else 'other'
+        src = b['source'] if b['source'] in ('domain', 'synth', 'stygian') else 'other'
         utc = self._utc()
         d = {'batch': b['id'], 'source': src, 'n': n, 'hour': utc[:13] + 'Z'}
         sig = None

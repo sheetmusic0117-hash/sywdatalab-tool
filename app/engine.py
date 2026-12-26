@@ -78,6 +78,8 @@ def card_thumb(crop):
 
 
 SAME_TEXT = 0.01    # 副詞條文字差異低於這個比例＝同一張卡
+SWAP_CARD = 2.0     # 同一次出現中縮圖差異超過這個值＝明顯換了一張卡，不必等文字停住
+SETTLE_TEXT = 0.004 # 和上一次取樣的文字差異低於這個比例＝文字已經停住（淡入結束、游標沒在字上移動）
 
 
 def card_text(crop):
@@ -92,6 +94,31 @@ def card_text(crop):
     if r.size == 0:
         return None
     return cv2.cvtColor(r, cv2.COLOR_BGR2GRAY) < 120
+
+
+def same_piece(a, b):
+    """兩次讀卡的結果是不是同一件（2026-12-26）。
+    卡片淡入、游標停在副詞條上時，同一張卡會被再送 OCR 一次，讀到的字偶爾有差：
+    多讀一位數（2.7→2.75）、少讀一位數（3.9→9）、少一行。這些不算不同件；
+    真正不同的兩件，至少有一條副詞條不一樣，或數值差一個檔位以上（暴擊率 0.3 以上、固定值 2 以上）。"""
+    if a.get('slot') != b.get('slot') or a.get('level') != b.get('level'):
+        return False
+    sa = {x['stat']: x['value'] for x in a.get('subs') or [] if x.get('stat')}
+    sb = {x['stat']: x['value'] for x in b.get('subs') or [] if x.get('stat')}
+    small, big = (sa, sb) if len(sa) <= len(sb) else (sb, sa)
+    if len(small) < 2 or not set(small) <= set(big):
+        return False
+
+    def close(x, y):
+        if x is None or y is None:
+            return True
+        if abs(x - y) <= 0.06 or abs(x - y) <= 0.6 and max(x, y) >= 10:
+            return True
+        fx, fy = f'{x:g}', f'{y:g}'
+        lo, hi = sorted((fx, fy), key=len)
+        return len(lo) < len(hi) and (hi.endswith(lo) or hi.startswith(lo))
+
+    return all(close(v, big[k]) for k, v in small.items())
 
 
 def text_diff(a, b):
@@ -267,6 +294,9 @@ class Engine:
         self.card_cur = 0          # 畫面上這張卡的編號：回到最近讀過的卡時是那張的編號，鎖頭要記在它上面
         self.card_last_text = None # 上一張送去 OCR 的卡片副詞條文字（card_text）
         self.card_recent = collections.deque(maxlen=6)   # 最近讀過的卡片：(縮圖, 副詞條文字, 編號)
+        self.card_prev_text = None # 上一次取樣的副詞條文字（判斷文字停住了沒）
+        self.card_arts = collections.deque(maxlen=8)     # 最近記下的卡片讀字結果：(編號, 時間, 內容)
+        self.card_alias = {}       # 被判成同一件的重讀編號 → 原本的編號（之後的鎖頭記在原本那件）
         self.card_vis = None       # 這次卡片出現：{'t0', 'read', 'stable'}（沒讀到就消失時記一行日誌，查漏記用）
         self.card_lock = None
         self.lock_pending = None
@@ -493,7 +523,7 @@ class Engine:
                 seq = self.card_cur
                 self.card_lock = locked
                 self.lock_pending = None
-                self.worker.submit(lambda ocr, seq=seq, locked=locked, t=t: self.sink.lock(seq, locked, t), '鎖頭')
+                self.worker.submit(lambda ocr, seq=seq, locked=locked, t=t: self.sink.lock(self.card_alias.get(seq, seq), locked, t), '鎖頭')
                 self.log(f'{t:8.2f}s 鎖頭 → {"上鎖" if locked else "解鎖"}（卡片 #{seq}）')
                 self._shot(t, f'鎖頭{"上鎖" if locked else "解鎖"}#{seq}', frame=frame)
             else:
@@ -530,7 +560,12 @@ class Engine:
         # 同一張卡重看約 0.05；同一部位同名的不同件（圖一樣、只有數值不同）約 0.97，門檻要低於它
         # 縮圖相近之外，副詞條文字也要一樣才算同一張（見 card_text）
         txt = card_text(crop) if stable else None
-        same = lambda a, at: a.shape == th.shape and np.abs(a - th).mean() < SAME_CARD and text_diff(at, txt) < SAME_TEXT
+        # 文字停住了沒：卡片淡入、游標在字上移動時，同一張卡的文字遮罩每次取樣都差 1～5%，跟只差一個數字的兩件分不開
+        # （2026-12-26：0.6.15 因此把同一張卡重讀好幾次，讀字的差異變成重複的取得紀錄）
+        settled = txt is not None and self.card_prev_text is not None and text_diff(self.card_prev_text, txt) < SETTLE_TEXT
+        self.card_prev_text = txt
+        near = lambda a: a.shape == th.shape and np.abs(a - th).mean() < SAME_CARD
+        same = lambda a, at: near(a) and text_diff(at, txt) < SAME_TEXT
         rt = self.card_retry
         if stable and rt and rt[0] == self.card_cur and t >= rt[2] and self.card_last is not None and same(self.card_last, self.card_last_text):
             # 同一張卡上次沒讀出來（2026-12-10：強化選素材點到上鎖的聖遺物，「此裝備已鎖定」提示蓋住 +20）：隔一下再讀，最多 3 次
@@ -554,6 +589,11 @@ class Engine:
             return RATE_CARD
         if stable and self.card_last is not None:
             self._card_seen()            # 還是同一張（已讀過）
+        # 這次出現已經讀過，縮圖只有小變化（淡入時可到 0.5，同名的另一件約 0.5～1）：等文字停住才當成換卡
+        # （背包裡點同名的另一件）；完全不同的卡（縮圖差 3 以上）馬上讀
+        if stable and self.card_last is not None and np.abs(self.card_last - th).mean() < SWAP_CARD and not settled \
+                and self.card_vis is not None and self.card_vis['read']:
+            return RATE_CARD
         if stable and (self.card_last is None or not same(self.card_last, self.card_last_text)):
             self.card_last, self.card_last_text = th, txt
             self.card_seq += 1
@@ -595,6 +635,13 @@ class Engine:
             art['raw'] = [x[2] for x in lines]    # 辨識出的原始文字（防止本地紀錄被改，伺服器比對數值）
             art.update(stars=stars, locked=locked, context=ctx, center_offset=off, t=t, seq=seq, shot=shot)
             if stars == 5:
+                dup = next((s for s, t0, b in reversed(self.card_arts) if t - t0 < 60 and b.get('context') == ctx and same_piece(art, b)), None)
+                if dup is not None:
+                    # 同一件重讀、讀字有差（見 same_piece）：不再記一次，之後的鎖頭記在原本那件
+                    self.card_alias[seq] = self.card_alias.get(dup, dup)
+                    self.log(f'{t:8.2f}s 卡片 #{seq} 和 #{dup} 是同一件（重讀），不重複記錄')
+                    return
+                self.card_arts.append((seq, t, art))
                 self.sink.card(art)
                 subs = ' '.join(f"{x['stat']}={x['value']:g}{'?' if x['pending'] else ''}" for x in art['subs'])
                 self.log(f"{t:8.2f}s 卡片 #{seq} {ctx} {art['slot']} +{art['level']} {art.get('name')} | {subs}"
@@ -706,7 +753,7 @@ class Engine:
                 if rw.get('best') == obs and not update and rw.get('tries', 0) < 3:
                     rw.update(state='new', best=None, geo=None, hits=0, tries=rw.get('tries', 0) + 1)
                 return
-            source = 'domain' if info['kind'] == 'domain' else 'synth' if synth else 'other'
+            source = info['kind'] if info['kind'] in ('domain', 'stygian') else 'synth' if synth else 'other'
             items = five_star_artifacts(info, synth=source == 'synth')
             self.log(f'{t:8.2f}s 獲得列表（{source}）：' + '、'.join(x['label'] or '五星' for x in items))
             if hasattr(self.sink, 'batch_start'):

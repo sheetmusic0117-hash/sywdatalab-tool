@@ -51,7 +51,7 @@ def content(kind, at_hour, lf, lt, note, p):
     k = up_kind(kind)
     r = {'kind': k, 'hour': t.strftime('%Y-%m-%dT%HZ')}
     if k == 'acquire':
-        src = note if note in ('domain', 'synth', 'elixir') else 'other'
+        src = note if note in ('domain', 'synth', 'elixir', 'stygian') else 'other'
         r.update(source=src, batch=p.get('batch'), subs=subs(p.get('subs')), level=lt or 0)
     elif k == 'consume':
         r.update(use='synth' if kind == 'synth_consume' else 'fodder', subs=subs(p.get('subs')), level=lt or 0)

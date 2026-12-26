@@ -27,6 +27,7 @@
   "percent": ["百分比"],
   "reward_title": ["获得"],
   "domain_buttons": ["退出秘境", "继续挑战"],
+  "stygian_corner": ["已累", "阶段奖励"],
   "dialog_selected": ["已选择"],
   "dialog_pair_re": ["属性[:：]?(.+?)将消耗"],
   "dialog_dust_re": ["消耗\\s*(\\d+)\\s*枚"],

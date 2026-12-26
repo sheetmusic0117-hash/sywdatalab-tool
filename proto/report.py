@@ -78,6 +78,9 @@ details summary { cursor: pointer; color: var(--muted); }
 .note { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
 .setchip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 2px 10px 2px 3px; border-radius: 18px; cursor: pointer; }
 .setchip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+#wh .filters { padding: 0 0 6px; }
+#wh .ctl { margin-bottom: 6px; }
+.wsub { display: none; margin-top: 6px; } .wsub.on { display: block; }
 .slottabs { display: flex; gap: 2px; margin: 14px 0 12px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .slottab { font: inherit; border: 0; background: none; color: var(--muted); padding: 8px 16px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
 .slottab.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
@@ -181,30 +184,34 @@ table.mini { width: auto; } table.mini td, table.mini th { padding: 4px 10px; }
     <a href="https://sywdatalab.com/privacy/__PRIVACY__" target="_blank" rel="noopener">隱私政策 ↗</a></span></div>
 <header>
   <div><h1>聖遺物本地紀錄</h1><div class="sub" id="meta"></div></div>
-  <label class="sub">UID <select id="uid"></select></label>
-  <label class="sub"><input type="checkbox" id="showrep"> 顯示已報錯</label>
   <button class="runchip" id="runchip" hidden><span class="lamp" id="runlamp"></span><span id="runtxt">本地讀字</span></button>
 </header>
-<div class="filters" id="filters">
-  <label>種類<select id="f_kind"><option value="">全部</option><option value="acquire">取得</option><option value="consume">消耗</option><option value="enhance">強化</option><option value="reshape">重塑</option><option value="view">查看</option></select></label>
-  <label>統計<select id="f_counted"><option value="">全部</option><option value="yes">可計入</option><option value="no">不計入</option></select></label>
-  <label>工具狀態<select id="f_status"><option value="">全部</option><option value="ok">正常</option><option value="suspicious">可疑</option><option value="inferred">推算</option><option value="incomplete">不完整</option></select></label>
-  <label>工具版本<select id="f_tool"><option value="">全部</option></select></label>
-  <label>語言<select id="f_lang"><option value="">全部</option></select></label>
-  <label>起始日期<input type="date" id="f_from"></label>
-  <label>結束日期<input type="date" id="f_to"></label>
-  <button class="repbtn" id="f_clear" hidden>清除篩選</button>
-  <span class="sub" id="f_count"></span>
-</div>
 <div id="offline" class="offline" hidden></div>
 <nav id="tabs"></nav>
 <main>
-  <section id="overview"></section>
-  <section id="artifacts"></section>
-  <section id="acquire"></section>
-  <section id="consume"></section>
-  <section id="enhance"></section>
-  <section id="reshape"></section>
+  <section id="wh">
+  <div class="filters" id="filters">
+    <label>帳號<select id="uid"></select></label>
+    <label>起始日期<input type="date" id="f_from"></label>
+    <label>結束日期<input type="date" id="f_to"></label>
+    <label>統計<select id="f_counted"><option value="">全部</option><option value="yes">可計入</option><option value="no">不計入</option></select></label>
+    <label>工具狀態<select id="f_status"><option value="">全部</option><option value="ok">正常</option><option value="suspicious">可疑</option><option value="inferred">推算</option><option value="incomplete">不完整</option></select></label>
+    <label>工具版本<select id="f_tool"><option value="">全部</option></select></label>
+    <label>語言<select id="f_lang"><option value="">全部</option></select></label>
+    <label class="sub" style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="showrep"> 顯示已報錯</label>
+    <button class="repbtn" id="f_clear" hidden>清除篩選</button>
+    <span class="sub" id="f_count"></span>
+  </div>
+  <div class="ctl" id="f_sets"></div>
+  <div class="ctl" id="f_slots"></div>
+  <div class="slottabs" id="wtabs"></div>
+  <div class="wsub" id="overview"></div>
+  <div class="wsub" id="artifacts"></div>
+  <div class="wsub" id="acquire"></div>
+  <div class="wsub" id="consume"></div>
+  <div class="wsub" id="enhance"></div>
+  <div class="wsub" id="reshape"></div>
+  </section>
   <section id="run"></section>
 </main>
 <dialog id="modal"><button class="x" onclick="this.parentNode.close()" aria-label="關閉">✕</button><div id="modal-body"></div></dialog>
@@ -246,8 +253,10 @@ const SLOTS = ['flower','plume','sands','goblet','circlet'];
 const KEPT = {original: '維持原狀', result: '採用結果'};
 const keptTxt = p => KEPT[p.kept] || '<span class="sub">未知</span>';
 const KIND = {acquire:'取得', synth_consume:'合成台消耗', enhance_fodder:'強化素材', bag_view:'查看', other:'查看', enhance:'強化', reshape:'重塑'};
-const SRC = {domain:'秘境', synth:'合成台', elixir:'祝聖之霜', unknown:'—'};
-const TABS = [['overview','總覽'],['artifacts','倉庫'],['acquire','取得'],['consume','消耗'],['enhance','強化'],['reshape','重塑'],['run','運作']];
+const SRC = {domain:'秘境', synth:'合成台', elixir:'祝聖之霜', stygian:'幽境危戰', other:'其他（活動等）', unknown:'—'};
+const TABS = [['wh','倉庫'],['run','運作']];
+// 倉庫的子分頁（2026-12-26）：取得、消耗、強化、重塑與總覽都放在倉庫裡，共用上方的篩選（帳號、期間、套裝、部位…）
+const WTABS = [['overview','總覽'],['artifacts','聖遺物'],['acquire','取得'],['consume','消耗'],['enhance','強化'],['reshape','重塑']];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtv = (st, v) => v == null ? '?' : (PCT.has(st) ? v.toFixed(1) + '%' : Math.round(v).toLocaleString());
 const sub = (x, opt = {}) => {
@@ -297,17 +306,20 @@ let showRep = false;   // 被報錯的紀錄預設隱藏、不計入統計（計
 // 篩選（2026-12-08，與後台相同的條件，帳號除外）：種類、統計（可計入／不計入≈後台的採納）、工具狀態、工具版本、語言。
 // 工具版本與語言 0.5.14 起才記在每筆紀錄上，之前的顯示「未記錄」
 // 時間範圍（2026-12-10）：起始、結束日期（含當天，本機時間），任一邊可以留空
-const FILTER = {kind: '', counted: '', status: '', tool: '', lang: '', from: '', to: ''};
-const KIND_GROUP = {acquire: 'acquire', synth_consume: 'consume', enhance_fodder: 'consume', enhance: 'enhance', reshape: 'reshape', bag_view: 'view', other: 'view'};
+// 2026-12-26：種類改成倉庫的子分頁；另外加上套裝、部位（WH.sets、WH.slot），所有子分頁共用
+const FILTER = {counted: '', status: '', tool: '', lang: '', from: '', to: ''};
 const NONE = '(none)';
-const passes = r => (!FILTER.kind || KIND_GROUP[r.kind] === FILTER.kind)
+const artSet = r => String((artById[r.artifact_id] || {}).set_id || 0);
+const passes = (r, noSet) => (noSet || !WH.sets.size || WH.sets.has(artSet(r)))
+  && (!WH.slot || r.slot === WH.slot)
   && (!FILTER.counted || (FILTER.counted === 'yes') === !whyNot(r).length)
   && (!FILTER.status || r.status === FILTER.status)
   && (!FILTER.tool || (r.tool || NONE) === FILTER.tool)
   && (!FILTER.lang || (r.lang || NONE) === FILTER.lang)
   && (!FILTER.from || r.at_hour.slice(0, 10) >= FILTER.from)
   && (!FILTER.to || r.at_hour.slice(0, 10) <= FILTER.to);
-const recs = () => DATA.records.filter(r => (uid === '全部' || r.uid === uid) && (showRep || !r.report) && passes(r));
+const recs = noSet => DATA.records.filter(r => (uid === '全部' || r.uid === uid) && (showRep || !r.report) && passes(r, noSet));
+const filtering = () => Object.values(FILTER).some(v => v) || WH.sets.size || WH.slot || uid !== '全部' || showRep;
 // 依時間排序，新的在前（payload.at 到秒；舊紀錄只有 at_hour，同一分鐘內依寫入順序）。排序選項 2026-12-09 拿掉
 const recTime = r => (r.payload && r.payload.at) || r.at_hour.replace(' ', 'T');
 const byTime = list => list.slice().sort((a, b) => {
@@ -330,6 +342,13 @@ function overview() {
     [E.length, '強化事件'], [E.reduce((n, r) => n + (r.payload.steps || []).length, 0), '逐門檻結果'], [S.length, '重塑'],
     [R.filter(r => r.kind === 'synth_consume' || r.kind === 'enhance_fodder').length, '被消耗（去向）'],
     [R.filter(r => r.status === 'suspicious').length, '可疑紀錄']];
+  // 獲得列表的件數與點開比例：掉落摘要不分套裝、部位，選了套裝或部位時不顯示
+  const D = WH.sets.size || WH.slot ? null : (DATA.drops || []).filter(d => (uid === '全部' || d.uid === uid)
+    && (!FILTER.from || d.at.slice(0, 10) >= FILTER.from) && (!FILTER.to || d.at.slice(0, 10) <= FILTER.to));
+  if (D && D.length) {
+    const n = D.reduce((x, d) => x + d.n, 0), seen = D.reduce((x, d) => x + Math.min(d.seen, d.n), 0);
+    cards.splice(1, 0, [n ? `${(100 * seen / n).toFixed(1)}%` : '—', `獲得列表點開（${seen}/${n} 件，${D.length} 批）`]);
+  }
   let h = `<div class="cards">${cards.map(c => `<div class="card"><div class="n">${c[0]}</div><div class="l">${c[1]}</div></div>`).join('')}</div>`;
 
   // 取得：來源 × 部位
@@ -338,6 +357,15 @@ function overview() {
   h += `<h2>取得來源與部位<span class="sub">五星，含合成台產出</span></h2>` + table(
     [['來源'], ...SLOTS.map(s => [SLOT[s], 'num']), ['合計', 'num']],
     Object.entries(bySrc).map(([k, v]) => `<tr><td>${SRC[k] || k}</td>${SLOTS.map(s => `<td class="num">${v[s] || 0}</td>`).join('')}<td class="num">${Object.values(v).reduce((a, b) => a + b, 0)}</td></tr>`));
+
+  // 套裝 × 部位（2026-12-26）：選了一個套裝時就是這個套裝各部位的件數
+  const bySet = {};
+  A.forEach(r => { const k = artSet(r); bySet[k] = bySet[k] || {}; bySet[k][r.slot] = (bySet[k][r.slot] || 0) + 1; });
+  const tot = v => Object.values(v).reduce((a, b) => a + b, 0);
+  h += `<h2>套裝與部位<span class="sub">五星取得</span></h2>` + table(
+    [['套裝'], ...SLOTS.map(s => [SLOT[s], 'num']), ['合計', 'num']],
+    Object.entries(bySet).sort((x, y) => tot(y[1]) - tot(x[1])).map(([k, v]) => { const a0 = DATA.artifacts.find(a => String(a.set_id || 0) === k);
+      return `<tr><td><div class="nm">${icon(+k || 0, 24)}${esc(setName(a0) || '未知套裝')}</div></td>${SLOTS.map(s => `<td class="num">${v[s] || ''}</td>`).join('')}<td class="num">${tot(v)}</td></tr>`; }));
 
   // 主詞條（沙杯冠）
   const mains = {};
@@ -364,7 +392,7 @@ const AVG = {hp: 253.94, atk: 16.53, def: 19.68, em: 19.82, hpp: 4.955, atkp: 4.
 const SCORE_STATS = ['cr', 'cd', 'atkp', 'hpp', 'defp', 'em', 'er', 'atk', 'hp', 'def'];
 const RANK = {acquire: 0, bag_view: 1, other: 1, enhance: 2, reshape: 3, enhance_fodder: 4, synth_consume: 4};
 const EXIST = {present: '存在', consumed: '已消耗', archived: '已封存', unknown: '不明'};
-const WH = {sets: new Set(), slot: 'flower', pick: new Set(), view: 'history', sort: 'level', dir: -1, showGone: false};
+const WH = {sets: new Set(), slot: '', pick: new Set(), view: 'history', sort: 'level', dir: -1, showGone: false};
 const VIEWS = [['history', '經歷'], ['acquire', '取得'], ['enhance', '強化'], ['reshape', '重塑'], ['collect', '收集情況']];
 const COLS = [['name', '聖遺物'], ['main', '主詞條'], ['init', '初始'], ['level', '等級'], ['subs', '目前副詞條', 'nosort'], ['score', '詞條分數'], ['detail', '詳細數據']];
 
@@ -415,36 +443,24 @@ function sortKey(a, rs) {
 
 function artifacts() {
   const m = byArtifact();
-  const all = arts().filter(a => m[a.id] && (WH.showGone || a.exist === 'present'));
-  // 套裝清單（含件數），依件數排序
-  const setCount = {};
-  all.forEach(a => { setCount[a.set_id || 0] = (setCount[a.set_id || 0] || 0) + 1; });
-  const setList = Object.entries(setCount).sort((x, y) => y[1] - x[1]);
-  const inSets = all.filter(a => !WH.sets.size || WH.sets.has(String(a.set_id || 0)));
-  const slotCount = Object.fromEntries(SLOTS.map(s => [s, inSets.filter(a => a.slot === s).length]));
-  const list = inSets.filter(a => a.slot === WH.slot);
+  // 套裝、部位在上方共用的篩選（recs() 已經套用）
+  const list = arts().filter(a => m[a.id] && (WH.showGone || a.exist === 'present'));
+  WH.listN = list.length;
   const cmp = (x, y) => { const a = sortKey(x, m[x.id]), b = sortKey(y, m[y.id]); return (a < b ? -1 : a > b ? 1 : 0) * WH.dir || (score(y) - score(x)) || ((y.level ?? 0) - (x.level ?? 0)); };
   const row = a => `<tr class="art${a.exist !== 'present' ? ' gone' : ''}" data-id="${a.id}"><td><div class="nm">${pieceIcon(a, 36)}<div>${esc(pieceName(a) || '（未讀到名稱）')}${a.elixir ? ' <span class="tag">祝聖</span>' : ''}${a.locked ? ' <span class="tag ok">上鎖</span>' : ''}${a.exist !== 'present' ? ` <span class="tag">${EXIST[a.exist]}</span>` : ''}<div class="sub">${esc(setName(a) || '未知套裝')}</div></div></div></td>
     <td>${STAT[a.main_id] || '<span class="sub">?</span>'}</td><td class="num">${a.init_subs || '?'}</td><td class="num">+${a.level ?? '?'}</td>
     <td>${subs(a.subs)}</td><td class="num">${WH.pick.size ? score(a).toFixed(1) : '<span class="sub">—</span>'}</td><td>${detailCell(a, m[a.id])}</td></tr>`;
   const head = `<tr>${COLS.map(([k, l, ns]) => ns ? `<th>${l}</th>` : `<th class="sortable${WH.sort === k ? ' on' : ''}${['init','level','score'].includes(k) ? ' num' : ''}" data-k="${k}">${l}${WH.sort === k ? (WH.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>`;
 
-  const setChips = setList.map(([sid, n]) => { const a0 = all.find(a => String(a.set_id || 0) === sid);
-    return `<button class="setchip${WH.sets.has(sid) ? ' on' : ''}" data-set="${sid}" title="${esc(setName(a0) || '未知套裝')}">${icon(+sid || 0, 28)}<span>${esc(setName(a0) || '未知套裝')}</span><span class="sub">${n}</span></button>`; }).join('');
-  const slotTabs = SLOTS.map(s => `<button class="slottab${WH.slot === s ? ' on' : ''}" data-slot="${s}">${SLOT[s]}<span class="sub"> ${slotCount[s]}</span></button>`).join('');
   const chips = SCORE_STATS.map(s => `<button class="chip${WH.pick.has(s) ? ' on' : ''}" data-s="${s}">${STAT[s]}</button>`).join('');
   const views = VIEWS.map(([k, l]) => `<button class="seg${WH.view === k ? ' on' : ''}" data-v="${k}">${l}</button>`).join('');
   document.getElementById('artifacts').innerHTML = `
-    <div class="ctl"><span class="lbl">套裝</span><button class="chip${WH.sets.size ? '' : ' on'}" data-set="">全部</button>${setChips}</div>
-    <div class="slottabs">${slotTabs}</div>
     <div class="ctl"><span class="lbl">詞條分數</span>${chips}${WH.pick.size ? '<button class="chip clear" data-s="">清除</button>' : ''}</div>
     <div class="ctl"><span class="lbl">詳細數據</span><span class="segs">${views}</span>
       <label class="sub"><input type="checkbox" id="gone" ${WH.showGone ? 'checked' : ''}> 顯示已消耗與已封存</label></div>
-    <p class="note">分數＝所選詞條的數值 ÷ 該詞條平均單次成長值，加總（待激活的不算）。點表頭排序，點任一件看詳細資料。${SLOT[WH.slot]}共 ${list.length} 件。</p>
-    ${list.length ? `<div class="tw"><table><thead>${head}</thead><tbody>${list.sort(cmp).map(row).join('')}</tbody></table></div>` : '<div class="empty">這個部位沒有紀錄</div>'}`;
+    <p class="note">分數＝所選詞條的數值 ÷ 該詞條平均單次成長值，加總（待激活的不算）。點表頭排序，點任一件看詳細資料。共 ${list.length} 件。</p>
+    ${list.length ? `<div class="tw"><table><thead>${head}</thead><tbody>${list.sort(cmp).map(row).join('')}</tbody></table></div>` : '<div class="empty">沒有符合篩選的聖遺物</div>'}`;
   const root = document.getElementById('artifacts');
-  root.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { const s = b.dataset.set; if (!s) WH.sets.clear(); else WH.sets.has(s) ? WH.sets.delete(s) : WH.sets.add(s); artifacts(); });
-  root.querySelectorAll('.slottab').forEach(b => b.onclick = () => { WH.slot = b.dataset.slot; artifacts(); });
   root.querySelectorAll('.chip[data-s]').forEach(b => b.onclick = () => { const s = b.dataset.s; if (!s) WH.pick.clear(); else WH.pick.has(s) ? WH.pick.delete(s) : WH.pick.add(s);
     if (WH.pick.size) { WH.sort = 'score'; WH.dir = -1; } else if (WH.sort === 'score') WH.sort = 'level'; artifacts(); });
   root.querySelectorAll('.seg').forEach(b => b.onclick = () => { WH.view = b.dataset.v; artifacts(); });
@@ -562,11 +578,34 @@ function reshape() {
   document.getElementById('reshape').innerHTML = table([['時間'], ['聖遺物'], ['選擇的兩條'], ['保底','num'], ['選中命中','num'], ['啟聖之塵','num'], ['重塑前'], ['重塑結果'], ['選擇'], ['狀態'], ['統計'], ['']], rows);
 }
 
+// 共用篩選的套裝、部位（2026-12-26）：套裝的件數＝符合其他篩選的聖遺物件數；選了的套裝即使是 0 件也留著，才能取消
+function filterBar() {
+  const setN = {}, seen = new Set();
+  recs(true).forEach(r => { if (seen.has(r.artifact_id)) return; seen.add(r.artifact_id); const k = artSet(r); setN[k] = (setN[k] || 0) + 1; });
+  WH.sets.forEach(k => setN[k] = setN[k] || 0);
+  const nameOf = sid => setName(DATA.artifacts.find(a => String(a.set_id || 0) === sid)) || '未知套裝';
+  const chips = Object.entries(setN).sort((x, y) => y[1] - x[1]).map(([sid, n]) =>
+    `<button class="setchip${WH.sets.has(sid) ? ' on' : ''}" data-set="${sid}" title="${esc(nameOf(sid))}">${icon(+sid || 0, 28)}<span>${esc(nameOf(sid))}</span><span class="sub">${n}</span></button>`).join('');
+  const fs = document.getElementById('f_sets'), fl = document.getElementById('f_slots');
+  fs.innerHTML = `<span class="lbl">套裝</span><button class="chip${WH.sets.size ? '' : ' on'}" data-set="">全部</button>${chips}`;
+  fl.innerHTML = `<span class="lbl">部位</span>` + [['', '全部'], ...SLOTS.map(s => [s, SLOT[s]])].map(([k, l]) =>
+    `<button class="chip${WH.slot === k ? ' on' : ''}" data-slot="${k}">${l}</button>`).join('');
+  fs.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { const k = b.dataset.set; if (!k) WH.sets.clear(); else WH.sets.has(k) ? WH.sets.delete(k) : WH.sets.add(k); render(); });
+  fl.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => { WH.slot = b.dataset.slot; render(); });
+}
+
+const WKINDS = {acquire: ['acquire', 'bag_view', 'other'], consume: ['synth_consume', 'enhance_fodder'], enhance: ['enhance'], reshape: ['reshape']};
 function render() {
   setIcons();
-  overview(); artifacts(); acquire(); consume(); enhance(); reshape();
-  const fc = document.getElementById('f_count');
-  if (fc) fc.textContent = Object.values(FILTER).some(v => v) ? `符合 ${recs().length} 筆` : '';
+  filterBar(); overview(); artifacts(); acquire(); consume(); enhance(); reshape();
+  const R = recs(), on = filtering();
+  document.getElementById('f_count').textContent = on ? `符合 ${R.length} 筆` : '';
+  document.getElementById('f_clear').hidden = !on;
+  // 子分頁標籤上的筆數（取得只算五星取得，不含查看）
+  const n = {acquire: R.filter(r => r.kind === 'acquire').length, consume: R.filter(r => WKINDS.consume.includes(r.kind)).length,
+    enhance: R.filter(r => r.kind === 'enhance').length, reshape: R.filter(r => r.kind === 'reshape').length,
+    artifacts: WH.listN};
+  document.querySelectorAll('#wtabs button').forEach(b => { const k = b.dataset.id; b.innerHTML = esc(WTABS.find(t => t[0] === k)[1]) + (k in n ? `<span class="sub"> ${n[k]}</span>` : ''); });
 }
 
 /* ── 報錯（計畫書 6.2.1）：本地隱藏、不計入統計；紀錄已上傳的話一併送到伺服器 ── */
@@ -698,15 +737,18 @@ document.getElementById('tbcredits').onclick = e => {
   const clear = document.getElementById('f_clear');
   const sync = () => {
     for (const k in FILTER) FILTER[k] = document.getElementById('f_' + k).value;
-    const on = Object.values(FILTER).some(v => v);
-    clear.hidden = !on;
     render();
   };
   for (const k in FILTER) document.getElementById('f_' + k).onchange = sync;
   // 日期欄的範圍限制在有紀錄的日子
   const days = DATA.records.map(r => r.at_hour.slice(0, 10)).sort();
   if (days.length) for (const k of ['from', 'to']) { const el = document.getElementById('f_' + k); el.min = days[0]; el.max = days[days.length - 1]; }
-  clear.onclick = () => { for (const k in FILTER) document.getElementById('f_' + k).value = ''; sync(); };
+  clear.onclick = () => {
+    for (const k in FILTER) document.getElementById('f_' + k).value = '';
+    WH.sets.clear(); WH.slot = ''; uid = '全部'; showRep = false;
+    document.getElementById('uid').value = '全部'; document.getElementById('showrep').checked = false;
+    sync();
+  };
 })();
 const sel = document.getElementById('uid');
 ['全部', ...DATA.uids.map(u => u.uid)].forEach(u => sel.add(new Option(u === '全部' ? '全部 UID' : u, u)));
@@ -719,9 +761,19 @@ function showTab(id) {
 }
 TABS.forEach(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.dataset.id = id;
   b.onclick = () => showTab(id); nav.appendChild(b); });
-let startTab = 'overview';
-try { startTab = sessionStorage.getItem('tab') || startTab; } catch (e) {}
-showTab(TABS.some(t => t[0] === startTab) ? startTab : 'overview');
+const wnav = document.getElementById('wtabs');
+function showSub(id) {
+  wnav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  document.querySelectorAll('#wh .wsub').forEach(x => x.classList.toggle('on', x.id === id));
+  try { sessionStorage.setItem('wsub', id); } catch (e) {}
+}
+WTABS.forEach(([id, label]) => { const b = document.createElement('button'); b.className = 'slottab'; b.textContent = label; b.dataset.id = id;
+  b.onclick = () => showSub(id); wnav.appendChild(b); });
+let startTab = 'wh', startSub = 'overview';
+try { startTab = sessionStorage.getItem('tab') || startTab; startSub = sessionStorage.getItem('wsub') || startSub; } catch (e) {}
+if (WTABS.some(t => t[0] === startTab)) { startSub = startTab; startTab = 'wh'; }   // 0.6.15 以前存的是舊的分頁名稱
+showTab(TABS.some(t => t[0] === startTab) ? startTab : 'wh');
+showSub(WTABS.some(t => t[0] === startSub) ? startSub : 'overview');
 const meta = () => document.getElementById('meta').textContent = `${DATA.sources.length} 個來源・${DATA.uids.length} 個 UID・資料時間 ${DATA.generated}`;
 meta();
 render();
@@ -1158,6 +1210,12 @@ def build_data(db_path=DB):
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='lock_events'").fetchone():
         for r in db.execute('SELECT artifact_id, locked, at FROM lock_events ORDER BY at'):
             data['locks'].setdefault(r['artifact_id'], []).append({'locked': r['locked'], 'at': r['at']})
+    # 獲得列表（2026-12-26）：每一批有幾件五星、點開看了幾件。倉庫總覽顯示「沒點開」的比例
+    data['drops'] = []
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='drops'").fetchone():
+        data['drops'] = [{'uid': r['uid'], 'source': r['source'], 'n': r['n'] or 0, 'seen': r['seen'] or 0,
+                          'at': (r['at'] or '').replace('T', ' ')[:16]}
+                         for r in db.execute('SELECT uid, source, n, seen, at FROM drops ORDER BY utc')]
     db.close()
     data['names'] = set_names({a['set_id'] for a in data['artifacts'] if a['set_id']})
     return data

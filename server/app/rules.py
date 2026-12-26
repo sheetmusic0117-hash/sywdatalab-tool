@@ -230,7 +230,7 @@ def observation(r):
 # 或開了自動上鎖發現沒鎖就跳過），所以不再要求「整批看完才採納」：看過的照收，
 # 改成按月統計「有掉落、卻沒有詳細紀錄」的件數，帳號或 UID 某個月超過 MISS_RATIO 就整個月都不採納。
 DROP_PREFIX = b'sywdatalab-drop-v1|'
-DROP_SOURCES = {'domain', 'synth', 'other'}
+DROP_SOURCES = {'domain', 'synth', 'stygian', 'other'}
 MISS_RATIO = 0.15
 
 
